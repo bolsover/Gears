@@ -60,7 +60,7 @@ namespace Bolsover.Gears.Gui.Views
         private readonly ToolStripMenuItem _btnPitchCircles = new ToolStripMenuItem("Pitch circles") { CheckOnClick = true, Checked = true, ToolTipText = "2D view: show the pitch circle of each spur and helical gear." };
         private readonly ToolStripMenuItem _btnLabels = new ToolStripMenuItem("Labels") { CheckOnClick = true, Checked = true, ToolTipText = "2D view: show the name of each gear." };
         private readonly ToolStripMenuItem _btnAnimate = new ToolStripMenuItem("Animate") { CheckOnClick = true };
-        private readonly ToolStripMenuItem _btnExportSelected = new ToolStripMenuItem("Export &selected to Alibre…")         {             Enabled = false,             ToolTipText = "Create the selected parts in Alibre Design. One selected part (an involute gear, rack, worm, worm wheel, bevel gear, cycloidal gear, HTD pulley, timing belt, shaft or planetary carrier) is exported directly as a new Alibre part. With several parts selected you choose between separate new parts and one new assembly that holds only the selected gears, shafts, carriers and belts at their train positions. Click parts in the 3D or 2D view to select several. Available when the editor runs inside Alibre Design."         };         private readonly ToolStripMenuItem _btnExportAll = new ToolStripMenuItem("Export &all to Alibre…")         {             Enabled = false,             ToolTipText = "Create a new Alibre assembly from the whole gear train: every gear, every shaft (a shaft that only carries a rack is skipped), every planetary carrier and every timing belt. Each one is built as a new part and placed at its train position. The assembly needs at least two parts. Available when the editor runs inside Alibre Design."         };
+        private readonly ToolStripMenuItem _btnExportSelected = new ToolStripMenuItem("Export &selected to Alibre…")         {             Enabled = false,             ToolTipText = "Create the selected parts in Alibre Design. One selected part (an involute gear, rack, worm, worm wheel, bevel gear, cycloidal gear, timing pulley, timing belt, shaft or planetary carrier) is exported directly as a new Alibre part. With several parts selected you choose between separate new parts and one new assembly that holds only the selected gears, shafts, carriers and belts at their train positions. Click parts in the 3D or 2D view to select several. Available when the editor runs inside Alibre Design."         };         private readonly ToolStripMenuItem _btnExportAll = new ToolStripMenuItem("Export &all to Alibre…")         {             Enabled = false,             ToolTipText = "Create a new Alibre assembly from the whole gear train: every gear, every shaft (a shaft that only carries a rack is skipped), every planetary carrier and every timing belt. Each one is built as a new part and placed at its train position. The assembly needs at least two parts. Available when the editor runs inside Alibre Design."         };
         private readonly NumericUpDown _numAnimSpeed = new NumericUpDown { Minimum = -600, Maximum = 600, DecimalPlaces = 3, Increment = 0.1m, Value = 30, Width = 70 };
         private readonly Timer _animationTimer = new Timer { Interval = 60 };
 
@@ -345,21 +345,27 @@ namespace Bolsover.Gears.Gui.Views
         private ToolStripMenuItem CreatePulleyMenu()
         {
             var menuPulley = new ToolStripMenuItem("&Pulley");
-            var ddPulleyStart = new ToolStripMenuItem("&New train with HTD pulley")
+            var ddPulleyStart = new ToolStripMenuItem("&New train with timing pulley")
             {
-                ToolTipText = "Start a new train with one HTD timing belt pulley of the chosen series. It is drawn in the 2D and 3D views."
+                ToolTipText = "Start a new train with one timing belt pulley of the chosen family and profile. It is drawn in the 2D and 3D views."
             };
-            var ddPulleyAdd = new ToolStripMenuItem("&Add HTD pulley to shaft")
+            var ddPulleyAdd = new ToolStripMenuItem("&Add timing pulley to shaft")
             {
-                ToolTipText = "Add an HTD pulley of the chosen series to the selected shaft (or the shaft of the selected gear)."
+                ToolTipText = "Add a timing pulley of the chosen family and profile to the selected shaft (or the shaft of the selected gear)."
             };
-            foreach (var profile in HtdProfile.Profiles)
+            foreach (var family in TimingBeltProfiles.Families)
             {
-                var series = profile.Series;
-                ddPulleyStart.DropDownItems.Add("HTD " + profile.Name + " (" + profile.Pitch.ToString("0", CultureInfo.InvariantCulture) + " mm pitch)", null,
-                    (s, e) => RunCommand(() => _presenter.NewPulley(series)));
-                ddPulleyAdd.DropDownItems.Add("HTD " + profile.Name + " (" + profile.Pitch.ToString("0", CultureInfo.InvariantCulture) + " mm pitch)", null,
-                    (s, e) => RunCommand(() => AddPulleyToSelectedShaft(series)));
+                var startFamily = new ToolStripMenuItem(family);
+                var addFamily = new ToolStripMenuItem(family);
+                foreach (var profile in TimingBeltProfiles.All.Where(profile => string.Equals(profile.Family, family, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var caption = profile.DisplayName + " (" + profile.Pitch.ToString("0.###", CultureInfo.InvariantCulture) + " mm pitch)";
+                    startFamily.DropDownItems.Add(caption, null, (s, e) => RunCommand(() => _presenter.NewPulley(profile)));
+                    addFamily.DropDownItems.Add(caption, null, (s, e) => RunCommand(() => AddPulleyToSelectedShaft(profile)));
+                }
+
+                ddPulleyStart.DropDownItems.Add(startFamily);
+                ddPulleyAdd.DropDownItems.Add(addFamily);
             }
 
             menuPulley.DropDownItems.AddRange(new ToolStripItem[]
@@ -369,11 +375,13 @@ namespace Bolsover.Gears.Gui.Views
                 new ToolStripSeparator(),
                 new ToolStripMenuItem("Add &belted pulley to selected pulley", null, (s, e) => RunCommand(AddBeltedPulleyToSelectedPulley))
                 {
-                    ToolTipText = "Adds a second pulley of the same series on a new shaft, joined to the selected pulley by a belt. Select the belt to set the centre distance."
+                    ToolTipText = "Adds a second pulley of the same profile on a new shaft, joined to the selected pulley by a belt. Select the belt to set the centre distance."
                 },
                 new ToolStripMenuItem("&Remove selected belt", null, (s, e) => RunCommand(RemoveSelectedBelt)),
                 new ToolStripSeparator(),
-                new ToolStripMenuItem("HTD profile &data…", null, (s, e) => ShowHtdData())
+                new ToolStripMenuItem("HTD profile &data…", null, (s, e) => ShowTimingBeltData("HTD")),
+                new ToolStripMenuItem("Classical profile data…", null, (s, e) => ShowTimingBeltData("Classical")),
+                new ToolStripMenuItem("GT profile data…", null, (s, e) => ShowTimingBeltData("GT"))
             });
 
             return menuPulley;
@@ -840,6 +848,11 @@ namespace Bolsover.Gears.Gui.Views
 
         private void AddPulleyToSelectedShaft(HtdSeries series)
         {
+            AddPulleyToSelectedShaft(HtdProfile.Get(series));
+        }
+
+        private void AddPulleyToSelectedShaft(TimingBeltProfile profile)
+        {
             Shaft shaft = _selected as Shaft;
             if (shaft == null && _selected is GearComponent gear) _presenter.Assembly.FindMount(gear, out shaft);
             if (shaft == null) shaft = _presenter.InputShaft;
@@ -849,14 +862,14 @@ namespace Bolsover.Gears.Gui.Views
                 return;
             }
 
-            _presenter.AddPulleyToShaft(shaft, series);
+            _presenter.AddPulleyToShaft(shaft, profile);
         }
 
         private void AddBeltedPulleyToSelectedPulley()
         {
-            if (!(_selected is HtdPulleyComponent pulley))
+            if (!(_selected is TimingPulleyComponent pulley))
             {
-                ShowMessage("Select an HTD pulley first.", true);
+                ShowMessage("Select a timing pulley first.", true);
                 return;
             }
 
@@ -876,9 +889,9 @@ namespace Bolsover.Gears.Gui.Views
 
         private void ToggleFlangesOfSelectedPulley()
         {
-            if (!(_selected is HtdPulleyComponent pulley))
+            if (!(_selected is TimingPulleyComponent pulley))
             {
-                ShowMessage("Select an HTD pulley first.", true);
+                ShowMessage("Select a timing pulley first.", true);
                 return;
             }
 
@@ -949,28 +962,10 @@ namespace Bolsover.Gears.Gui.Views
             MessageBox.Show(this, text.ToString(), "ISO 606 chain data", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        /// <summary>Shows the HTD dimensions that the pulleys are built from.</summary>
-        private void ShowHtdData()
+        /// <summary>Shows the timing belt and pulley dimensions used by a profile family.</summary>
+        private void ShowTimingBeltData(string family)
         {
-            var ci = CultureInfo.InvariantCulture;
-            var text = new System.Text.StringBuilder();
-            text.AppendLine("HTD (High Torque Drive) timing belt pulleys, dimensions in mm");
-            text.AppendLine();
-            text.AppendLine("Series   Pitch   PLD      Groove depth   Head R   Foot R   Width   Min. grooves");
-            foreach (var p in HtdProfile.Profiles)
-            {
-                text.AppendLine(string.Format(ci, "{0,-8} {1,-7:0.###} {2,-8:0.####} {3,-14:0.##} {4,-8:0.##} {5,-8:0.##} {6,-7:0.##} {7}",
-                    p.Name, p.Pitch, p.PitchLineDifferential, p.ToothHeight, p.HeadRadius, p.FootRadius, p.ToothWidth, p.MinimumTeeth));
-            }
-
-            text.AppendLine();
-            text.AppendLine("Pitch diameter     d = z p / pi");
-            text.AppendLine("Outside diameter   d_o = d - 2 PLD   (PLD = pitch line differential)");
-            text.AppendLine("Root diameter      d_r = d_o - 2 x groove depth");
-            text.AppendLine();
-            text.AppendLine("A groove is the negative of the belt tooth: a bottom arc of the head radius, flanks with a 14 degree included angle,");
-            text.AppendLine("and an edge rounded with the foot radius. The 3M head radius, foot radius and width are approximate.");
-            MessageBox.Show(this, text.ToString(), "HTD pulley data", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, TimingBeltDataSheet.Create(family), family + " timing belt data", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void AddMeshedToSelectedGear()

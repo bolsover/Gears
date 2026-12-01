@@ -34,7 +34,7 @@ namespace Bolsover.Gears.Gui.Presenters
 
         [Category("General")]
         [DisplayName("Belt series")]
-        public string Series => "HTD " + _belt.Profile.Name;
+        public string Series => _belt.BeltProfile.DisplayName;
 
         [Category("General")]
         [DisplayName("Driver pulley")]

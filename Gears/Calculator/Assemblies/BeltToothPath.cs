@@ -7,8 +7,8 @@ namespace Bolsover.Gears.Calculator.Assemblies
 {
 
     /// <summary>
-    /// Lays the teeth of a <see cref="TimingBelt"/> along its path. The belt tooth is the negative of the pulley groove (the same
-    /// <see cref="HtdPulleyComponent.HalfGroove"/> profile): a tooth stands on the land at the outside diameter of the pulleys and reaches
+    /// Lays the teeth of a <see cref="TimingBelt"/> along its path. The belt tooth is the negative of the pulley groove: a tooth stands on
+    /// the land at the outside diameter of the pulleys and reaches
     /// to the root diameter. The teeth are spaced evenly along the pitch line, <see cref="TimingBelt.BeltTeeth"/> of them. Round a pulley
     /// a tooth is drawn like the groove it fills (its width follows the radius), and on a straight run it is the plain profile.
     /// </summary>
@@ -44,7 +44,7 @@ namespace Bolsover.Gears.Calculator.Assemblies
             if (belt == null) throw new ArgumentNullException(nameof(belt));
             belt.Validate();
 
-            var profile = belt.Profile;
+            var profile = belt.BeltProfile;
             var radiusA = belt.Driver.PitchDiameter / 2.0;
             var radiusB = belt.Driven.PitchDiameter / 2.0;
             var distance = belt.CentreDistance;
@@ -107,9 +107,22 @@ namespace Bolsover.Gears.Calculator.Assemblies
                 }
             }
 
-            var half = HtdPulleyComponent.HalfGroove(profile);
-            var flankStart = HtdPulleyComponent.BottomArcSteps;
-            var edgeStart = flankStart + 1;
+            var groove = profile.Groove;
+            var half = groove.HalfPoints;
+            var edgeSectionIndex = -1;
+            for (var i = 0; i < groove.HalfSections.Count; i++)
+            {
+                if (string.Equals(groove.HalfSections[i].Name, "Edge", StringComparison.Ordinal))
+                {
+                    edgeSectionIndex = i;
+                    break;
+                }
+            }
+
+            if (edgeSectionIndex < 0) throw new InvalidOperationException($"Profile '{profile.DisplayName}' has no edge section.");
+            var edgeStart = 0;
+            for (var i = 0; i < edgeSectionIndex; i++) edgeStart += groove.HalfSections[i].Points.Count - 1;
+            var flankStart = edgeStart - 1;
 
             var teeth = new List<Tooth>(count);
             var segmentIndex = 0;

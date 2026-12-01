@@ -13,11 +13,12 @@ namespace Bolsover.Gears.Calculator.Alibre
     {
         private const int Decimals = 7;
 
-        /// <summary>The part name, for example <c>HtdBelt_5M_T98_W15</c> (series, number of belt teeth, width).</summary>
+        /// <summary>The part name, for example <c>HtdBelt_5M_T98_W15</c> (profile, number of belt teeth, width).</summary>
         public static string PartName(TimingBelt belt)
         {
             if (belt == null) throw new ArgumentNullException(nameof(belt));
-            return string.Format(CultureInfo.InvariantCulture, "HtdBelt_{0}_T{1}_W{2:0.##}", belt.Profile.Name, belt.BeltTeeth, belt.Width);
+            return string.Format(CultureInfo.InvariantCulture, "{0}Belt_{1}_T{2}_W{3:0.##}", belt.BeltProfile.PartPrefix,
+                belt.BeltProfile.Name, belt.BeltTeeth, belt.Width);
         }
 
         /// <summary>
@@ -31,7 +32,7 @@ namespace Bolsover.Gears.Calculator.Alibre
             belt.Validate();
 
             var inner = ToothedLoop(BeltToothPath.Build(belt, driverPhaseRad));
-            var outer = Loop(belt, -belt.Profile.PitchLineDifferential + belt.BackThickness, "Outer");
+            var outer = Loop(belt, -belt.BeltProfile.PitchLineDifferential + belt.BackThickness, "Outer");
             return new BeltSketch(PartName(belt), Q(belt.Width), outer, inner);
         }
 

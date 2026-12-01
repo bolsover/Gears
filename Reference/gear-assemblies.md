@@ -16,7 +16,7 @@ All computed lengths and coordinates are given to **7 decimal places**; angles k
 | Worm and wheel | `WormComponent`, `WormWheelComponent` | `Worm` | Crossed shafts at 90 degrees. |
 | Crossed helical | `InvoluteGearComponent` | `CrossedHelical` | Two helical gears on shafts that are not parallel; the helix angles may differ. |
 | Planetary | `PlanetaryGearSet` | none | Sun, planets, ring and carrier plate; builds an ordinary assembly. |
-| HTD pulley | `HtdPulleyComponent` | none (joined by a `TimingBelt`) | Timing belt pulley of the 3M, 5M, 8M or 14M series; a belt places the second pulley's shaft. |
+| Synchronous pulley | `TimingPulleyComponent` (`HtdPulleyComponent` for HTD compatibility) | none (joined by a `TimingBelt`) | HTD, classical MXL/XL/L/H/XH/XXH, or Gates GT 2MR/3MR/5MR; a belt places the second pulley's shaft. |
 | Sprocket | `SprocketComponent` | none (joined by a `RollerChain`) | ISO 606 B-series simplex roller chain sprocket (06B to 40B); a chain places the second sprocket's shaft. See [ISO 606 roller chain sprockets and chains](roller-chain-sprockets.md). |
 | Cycloidal gear | `CycloidalGearComponent` | `Cycloidal` | A wheel and a pinion on parallel shafts at the sum of their pitch radii; always designed as a pair. |
 
@@ -106,12 +106,22 @@ An HTD (High Torque Drive) belt has a round, curved tooth. `HtdPulleyComponent` 
 * **Flanges** (a disc each side of the toothed width), **bore**, **hub** (on the +Z side) and the **width** are properties of the pulley. A bore of `0` is a solid pulley (the shaft of the editor passes through it); the bore must be smaller than the root diameter. A hub needs a diameter larger than the bore and a length above `0`. The bore, hub, flanges and series are saved with the pulley; older files open without a bore or hub.
 * The 3D solid is built once for a set of properties. With a bore or a hub the toothed end faces are split into one cell per groove plus a ring out to a circle just inside the roots, and every circle has the same number of segments, so the faces meet without gaps.
 
+### Classical and GT timing belt pulleys
+
+`TimingPulleyComponent` also supports the straight-sided classical pitch codes from ISO 5294:1989 (pulleys) and ISO 5296-1:1989 (belts): MXL, XL, L, H, XH and XXH. The belt tooth is trapezoidal, and its pulley groove has a flat bottom, rounded bottom corners, straight flanks, and a rounded edge. The profile includes its belt pitch, pitch line differential, groove depth, belt tooth height, belt thickness and recommended minimum groove count.
+
+The Gates PowerGrip GT curvilinear profiles 2MR, 3MR and 5MR are available as both belts and pulleys. Their groove uses a curved bottom, tangent flank arcs and a rounded edge. GT pitch line differential is zero in the profile data.
+
+The linked Roymech table supplies pulley pitches and published pitch/outside-diameter examples. The complete groove form, belt thickness and other profile constants are compiled from the relevant standard or belt-maker profile data rather than from that page; check current supplier data before manufacturing. The geometry is for design visualisation and export, not belt power or torque rating.
+
+Both families use the same `TimingPulleyComponent`, belt placement, 2D/3D rendering and Alibre export as HTD. The **Pulley** menu groups profile choices by HTD, Classical and GT; pulley property grids allow changing the belt profile within the current family. A belt and both pulleys must have the same family and profile.
+
 ### Timing belts
 
 A `TimingBelt` joins two pulleys of the same series on different, parallel shafts. Like a mesh relation it places a shaft: the driven pulley's shaft is put `CentreDistance` from the driver's shaft, along the line of centres at `CentreLineAngleDeg` from the driver shaft's X axis, with the mid-planes of the two pulleys in line. If only the driven shaft is placed, the driver's shaft is placed from it instead. Both pulleys turn in the same direction; the driven one turns at `z_driver / z_driven` of the driver speed, so the animation, which only turns the first shaft, turns the whole belt drive.
 
 * The path is the open belt on the pitch circles: for pitch diameters `d1 <= d2` and centre distance `C`, `sin(alpha) = (d2 - d1) / (2 C)` and the pitch path length is `2 C cos(alpha) + (pi + 2 alpha) d2 / 2 + (pi - 2 alpha) d1 / 2`. The number of belt teeth is that length divided by the pitch, rounded to a whole tooth; the pitch length of the belt as made is teeth times pitch. The wrap of the small pulley is `180 - 2 alpha` degrees.
-* The belt is as wide as the narrower pulley. It is drawn as a plain strip from the outside diameter of the pulleys outwards by the back thickness (belt thickness minus tooth height). **The teeth of the belt are not modelled.**
+* The belt is as wide as the narrower pulley. Its outline has a matching tooth at each pitch; the back thickness is the belt thickness minus the belt tooth height. The tooth is the negative of the pulley groove, with the same profile geometry used by the 2D, 3D and Alibre paths.
 * The centre distance must exceed half the sum of the two largest diameters (flanges included), so that the pulleys do not touch; a pulley can be driven by one belt only. Removing a pulley removes its belts.
 * Belts are saved in the `Belts` list of the file. Files without it open without belts.
 
@@ -122,9 +132,9 @@ The **Spur** menu adds a gear to the shaft (*Add gear to shaft*: the selected sh
 The *File* menu saves and loads a train as JSON and exports the scene as STL or OBJ. *Animate* turns the input shaft
 at the chosen speed; the report shows speeds in rpm (mm/min for a rack).
 
-The **Pulley** menu works with HTD pulleys: *New train with HTD pulley* and *Add HTD pulley to shaft* offer the four series; *Toggle flanges* switches the flanges of the selected pulley; *Add belted pulley to selected pulley* adds a pulley of the same series on a new shaft, joined to the selected pulley by a belt at a distance that leaves at least 10 mm between the pulleys; *Remove selected belt* removes the selected belt. Select the belt in the tree or in the 2D or 3D view to set its centre distance and line of centres angle in the property grid. The tree lists the belts under the train.
+The **Pulley** menu groups *New train* and *Add pulley to shaft* choices under HTD, Classical and GT. *Toggle flanges* switches the flanges of the selected pulley; *Add belted pulley to selected pulley* adds a pulley of the same profile on a new shaft, joined to the selected pulley by a belt at a distance that leaves at least 10 mm between the pulleys; *Remove selected belt* removes the selected belt. Select the belt in the tree or in the 2D or 3D view to set its centre distance and line of centres angle in the property grid. The tree lists the belts under the train.
 
-**Belt and groove registration:** a belt tooth is centred in a pulley groove (the cavity), never on a land. The belt tooth is placed on the groove of the driver that is nearest the middle of the driver's wrap, and the teeth follow at the belt tooth spacing, so the belt teeth slide with the driver phase (3D view, animation and Alibre export). The driven pulley is turned by a fixed offset, found by the solver, so that a belt tooth near the middle of its wrap also sits in a groove; the driven pulley keeps its speed ratio and direction. When the path length is a whole number of pitches the alignment is exact on every tooth; otherwise the spacing differs from the pitch by at most `p / (2 n)` for `n` belt teeth, so the drift is below `p / 4` towards the ends of a wrap. In the Alibre assembly export the HTD pulleys are turned about their shaft by the mount phase, like every other part (see *Files and export*), so the exported grooves meet the exported belt teeth. Known limitation: when both shafts are already placed by other relations the belt is registered on the driver only, and the driven pulley is not turned to match.
+**Belt and groove registration:** a belt tooth is centred in a pulley groove (the cavity), never on a land. The belt tooth is placed on the groove of the driver that is nearest the middle of the driver's wrap, and the teeth follow at the belt tooth spacing, so the belt teeth slide with the driver phase (3D view, animation and Alibre export). The driven pulley is turned by a fixed offset, found by the solver, so that a belt tooth near the middle of its wrap also sits in a groove; the driven pulley keeps its speed ratio and direction. When the path length is a whole number of pitches the alignment is exact on every tooth; otherwise the spacing differs from the pitch by at most `p / (2 n)` for `n` belt teeth, so the drift is below `p / 4` towards the ends of a wrap. In the Alibre assembly export the synchronous pulleys are turned about their shaft by the mount phase, like every other part (see *Files and export*), so the exported grooves meet the exported belt teeth. Known limitation: when both shafts are already placed by other relations the belt is registered on the driver only, and the driven pulley is not turned to match.
 
 ### Roller chain sprockets
 
@@ -173,7 +183,7 @@ Select an involute gear in the editor to change these in the property grid. Mesh
 
 ## Files and export
 
-* **JSON**: `AssemblySerializer` stores shafts (placement, size, input rotation), gears with their parameters and mounts, and relations.
+* **JSON**: `AssemblySerializer` stores shafts (placement, size, input rotation), gears with their parameters and mounts, and relations. Existing HTD pulley records keep their `HtdPulley` type; new classical and GT pulleys use `TimingPulley` with a family/profile name.
   Derived results are solved again when the file is loaded.
 * **STL and OBJ**: `MeshExporter` writes one solid or object per gear (and optionally per shaft), 7 decimal places, invariant culture.
 * **Animation**: `GearTrainAnimator` advances the input shaft angle; the scene is rebuilt from the mesh relations.
@@ -183,7 +193,7 @@ Select an involute gear in the editor to change these in the property grid. Mesh
 * Bevel and worm geometry is an approximation intended for visualisation, DXF and STL hand-off, not a stress calculation.
 * Enveloping worm wheels and idler bevel gears are not supported.
 * A planetary stage is edited through its properties; other gears cannot be added to it.
-* Belts join two pulleys with an open belt on the pitch circles; belt teeth, tension, idlers and crossed or twisted belts are not modelled.
+* Belts join two pulleys with an open belt on the pitch circles, and their matching tooth outlines are modelled; belt tension, idlers and crossed or twisted belts are not modelled, and no power rating is calculated.
 * The bore and hub of a pulley are part of the 3D model only; they are not part of the Alibre export.
 * The centre hole of a cycloidal gear is part of the Alibre export only; the 3D and 2D views show the solid gear. The profiles follow the clock tables and are an approximation of the true conjugate cycloidal profiles. A gear that meshes with two others takes the profile for the gear it drives last.
 

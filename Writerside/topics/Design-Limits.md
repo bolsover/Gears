@@ -64,9 +64,9 @@ good. See the *Engineering requirements* section of each topic for the condition
 
 | Component | Parameter | Limit |
 |-----------|-----------|-------|
-| HTD pulley | Grooves | at least 6; below the series minimum is flagged |
+| Synchronous pulley (HTD, classical or GT) | Grooves | at least 6; below the profile minimum is flagged |
 | | Bore | smaller than the root diameter |
-| Timing belt | Series | both pulleys of one series |
+| Timing belt | Profile | both pulleys use the same family and profile |
 | | Centre distance | greater than half the sum of the largest pulley diameters |
 | Sprocket | Teeth | at least 6; 9 is recommended |
 | | Bore | smaller than the diameter at the bottom of the roller seats |

@@ -3,7 +3,7 @@ using System;
 namespace Bolsover.Gears.Model.Assemblies
 {
     /// <summary>
-    /// A closed HTD timing belt that runs round two pulleys on different, parallel shafts. Like a mesh relation it positions the driven
+    /// A closed synchronous belt that runs round two pulleys on different, parallel shafts. Like a mesh relation it positions the driven
     /// pulley's shaft: <see cref="CentreDistance"/> from the driver's shaft along the line of centres at <see cref="CentreLineAngleDeg"/>,
     /// with the mid-planes of the two pulleys in line. Both pulleys turn the same way, the driven one at the ratio of the grooves.
     /// <para>
@@ -14,7 +14,7 @@ namespace Bolsover.Gears.Model.Assemblies
     /// </summary>
     public sealed class TimingBelt
     {
-        public TimingBelt(string id, HtdPulleyComponent driver, HtdPulleyComponent driven, double centreDistance)
+        public TimingBelt(string id, TimingPulleyComponent driver, TimingPulleyComponent driven, double centreDistance)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A belt requires a non-empty identifier.", nameof(id));
             Id = id;
@@ -31,10 +31,10 @@ namespace Bolsover.Gears.Model.Assemblies
         public string Name { get; set; }
 
         /// <summary>The pulley that drives the belt.</summary>
-        public HtdPulleyComponent Driver { get; }
+        public TimingPulleyComponent Driver { get; }
 
         /// <summary>The pulley that the belt drives; its shaft is placed by the belt.</summary>
-        public HtdPulleyComponent Driven { get; }
+        public TimingPulleyComponent Driven { get; }
 
         /// <summary>Distance between the two shaft axes (mm).</summary>
         public double CentreDistance { get; set; }
@@ -42,13 +42,17 @@ namespace Bolsover.Gears.Model.Assemblies
         /// <summary>Direction of the line of centres in the driver shaft's XY plane, measured from its X axis (degrees).</summary>
         public double CentreLineAngleDeg { get; set; }
 
-        public HtdProfile Profile => Driver.Profile;
+        /// <summary>The HTD profile for legacy HTD callers; null for other synchronous-belt families.</summary>
+        public HtdProfile Profile => BeltProfile as HtdProfile;
+
+        /// <summary>The profile shared by both pulleys.</summary>
+        public TimingBeltProfile BeltProfile => Driver.BeltProfile;
 
         /// <summary>Width of the belt (mm): the narrower of the two pulleys, since a belt cannot be wider than its pulley.</summary>
         public double Width => Math.Min(Driver.FaceWidth, Driven.FaceWidth);
 
         /// <summary>Thickness of the belt back, outside the outside diameter of the pulleys (mm): belt thickness minus tooth height.</summary>
-        public double BackThickness => Math.Max(0.1, Profile.BeltThickness - Profile.ToothHeight);
+        public double BackThickness => BeltProfile.BackThickness;
 
         /// <summary>
         /// Smallest centre distance at which the two pulleys (flanges included) do not touch: half the sum of their largest diameters.
@@ -59,10 +63,10 @@ namespace Bolsover.Gears.Model.Assemblies
         public double PitchPathLength => PathLength(CentreDistance);
 
         /// <summary>Number of belt teeth: the pitch path length divided by the pitch, rounded to the nearest whole tooth.</summary>
-        public int BeltTeeth => (int)Math.Round(PitchPathLength / Profile.Pitch);
+        public int BeltTeeth => (int)Math.Round(PitchPathLength / BeltProfile.Pitch);
 
         /// <summary>Pitch length of the belt as made (mm): <see cref="BeltTeeth"/> times the pitch.</summary>
-        public double PitchLength => BeltTeeth * Profile.Pitch;
+        public double PitchLength => BeltTeeth * BeltProfile.Pitch;
 
         /// <summary>Speed ratio driver : driven, which is the number of grooves of the driven pulley over those of the driver.</summary>
         public double GearRatio => (double)Driven.Teeth / Driver.Teeth;
@@ -93,10 +97,10 @@ namespace Bolsover.Gears.Model.Assemblies
         /// <summary>Throws <see cref="InvalidOperationException"/> when the belt cannot be drawn.</summary>
         public void Validate()
         {
-            if (Driver.Series != Driven.Series)
+            if (!string.Equals(Driver.BeltProfile.DisplayName, Driven.BeltProfile.DisplayName, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
-                    $"Belt '{Id}': pulleys '{Driver.Id}' (HTD {Driver.Profile.Name}) and '{Driven.Id}' (HTD {Driven.Profile.Name}) are for different belt series.");
+                    $"Belt '{Id}': pulleys '{Driver.Id}' ({Driver.BeltProfile.DisplayName}) and '{Driven.Id}' ({Driven.BeltProfile.DisplayName}) are for different belt profiles.");
             }
 
             if (CentreDistance <= MinimumCentreDistance)

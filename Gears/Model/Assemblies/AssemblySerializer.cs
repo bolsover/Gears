@@ -175,12 +175,12 @@ namespace Bolsover.Gears.Model.Assemblies
 
             foreach (var beltDto in dto.Belts ?? new List<BeltDto>())
             {
-                if (!gears.TryGetValue(beltDto.Driver ?? string.Empty, out var beltDriver) || !(beltDriver is HtdPulleyComponent driverPulley))
+                if (!gears.TryGetValue(beltDto.Driver ?? string.Empty, out var beltDriver) || !(beltDriver is TimingPulleyComponent driverPulley))
                 {
                     throw new InvalidDataException($"The belt '{beltDto.Id}' refers to '{beltDto.Driver}', which is not a pulley of the file.");
                 }
 
-                if (!gears.TryGetValue(beltDto.Driven ?? string.Empty, out var beltDriven) || !(beltDriven is HtdPulleyComponent drivenPulley))
+                if (!gears.TryGetValue(beltDto.Driven ?? string.Empty, out var beltDriven) || !(beltDriven is TimingPulleyComponent drivenPulley))
                 {
                     throw new InvalidDataException($"The belt '{beltDto.Id}' refers to '{beltDto.Driven}', which is not a pulley of the file.");
                 }
@@ -279,6 +279,9 @@ namespace Bolsover.Gears.Model.Assemblies
                     break;
                 case HtdPulleyComponent g:
                     WriteHtdPulley(dto, g);
+                    break;
+                case TimingPulleyComponent g:
+                    WriteTimingPulley(dto, g);
                     break;
                 case SprocketComponent g:
                     WriteSprocket(dto, g);
@@ -401,6 +404,26 @@ namespace Bolsover.Gears.Model.Assemblies
             }
         }
 
+        private static void WriteTimingPulley(GearDto dto, TimingPulleyComponent g)
+        {
+            dto.Type = "TimingPulley";
+            dto.Teeth = g.Teeth;
+            dto.BeltProfile = g.BeltProfile.DisplayName;
+            if (g.HasFlanges)
+            {
+                dto.HasFlanges = true;
+                dto.FlangeHeight = g.FlangeHeight;
+                dto.FlangeThickness = g.FlangeThickness;
+            }
+
+            if (g.BoreDiameter > 0.0) dto.BoreDiameter = g.BoreDiameter;
+            if (g.HasHub)
+            {
+                dto.HubDiameter = g.HubDiameter;
+                dto.HubLength = g.HubLength;
+            }
+        }
+
         private static void WriteSprocket(GearDto dto, SprocketComponent g)
         {
             dto.Type = "Sprocket";
@@ -505,6 +528,9 @@ namespace Bolsover.Gears.Model.Assemblies
                     break;
                 case "HtdPulley":
                     component = ReadHtdPulley(dto);
+                    break;
+                case "TimingPulley":
+                    component = ReadTimingPulley(dto);
                     break;
                 case "Sprocket":
                     component = ReadSprocket(dto);
@@ -635,6 +661,25 @@ namespace Bolsover.Gears.Model.Assemblies
             };
         }
 
+        private static TimingPulleyComponent ReadTimingPulley(GearDto dto)
+        {
+            var profile = TimingBeltProfiles.Find(dto.BeltProfile);
+            if (profile == null || profile is HtdProfile)
+            {
+                throw new InvalidDataException($"Gear '{dto.Id}' has the unknown timing belt profile '{dto.BeltProfile}'.");
+            }
+
+            var pulley = profile.CreatePulley(dto.Id);
+            pulley.Teeth = dto.Teeth ?? Math.Max(20, profile.MinimumTeeth);
+            pulley.HasFlanges = dto.HasFlanges ?? false;
+            pulley.FlangeHeight = dto.FlangeHeight ?? 2.0;
+            pulley.FlangeThickness = dto.FlangeThickness ?? 1.5;
+            pulley.BoreDiameter = dto.BoreDiameter ?? 0.0;
+            pulley.HubDiameter = dto.HubDiameter ?? 0.0;
+            pulley.HubLength = dto.HubLength ?? 0.0;
+            return pulley;
+        }
+
         private static SprocketComponent ReadSprocket(GearDto dto)
         {
             return new SprocketComponent(dto.Id)
@@ -741,6 +786,7 @@ namespace Bolsover.Gears.Model.Assemblies
 
             /// <summary>HTD pulley: the belt series (Htd3M, Htd5M, Htd8M or Htd14M) and the optional flanges (mm).</summary>
             public string HtdSeries { get; set; }
+            public string BeltProfile { get; set; }
             public bool? HasFlanges { get; set; }
             public double? FlangeHeight { get; set; }
             public double? FlangeThickness { get; set; }

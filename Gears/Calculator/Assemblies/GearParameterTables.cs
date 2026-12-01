@@ -38,31 +38,9 @@ namespace Bolsover.Gears.Calculator.Assemblies
                 return new GearParameterTable($"{involute.Name} ({involute.TypeName})", data.ParameterRows.ToList());
             }
 
-            if (gear is HtdPulleyComponent pulley)
+            if (gear is TimingPulleyComponent pulley)
             {
-                var profile = pulley.Profile;
-                var pulleyRows = new List<GearParameterRow>
-                {
-                    new GearParameterRow("Belt Pitch", "p", "p", profile.Pitch, "mm"),
-                    new GearParameterRow("Number of Grooves", "z", "z", pulley.Teeth, "-"),
-                    new GearParameterRow("Pitch Diameter", "d", "z p / \\pi", pulley.PitchDiameter, "mm"),
-                    new GearParameterRow("Pitch Line Differential", "PLD", "PLD", profile.PitchLineDifferential, "mm"),
-                    new GearParameterRow("Outside Diameter", "d_o", "d - 2 PLD", pulley.OutsideDiameter, "mm"),
-                    new GearParameterRow("Groove Depth (Belt Tooth Height)", "h_t", "h_t", profile.ToothHeight, "mm"),
-                    new GearParameterRow("Root Diameter", "d_r", "d_o - 2 h_t", pulley.RootDiameter, "mm"),
-                    new GearParameterRow("Groove Bottom Radius (Belt Head Radius)", "R_1", "R_1", profile.HeadRadius, "mm"),
-                    new GearParameterRow("Groove Edge Radius (Belt Foot Radius)", "R_2", "R_2", profile.FootRadius, "mm"),
-                    new GearParameterRow("Groove Width at Outside Diameter", "w", "w", profile.ToothWidth, "mm"),
-                    new GearParameterRow("Flank Included Angle", "\\theta", "\\theta", HtdProfile.FlankAngleDeg, "°"),
-                    new GearParameterRow("Recommended Minimum Grooves", "z_min", "z_min", profile.MinimumTeeth, "-"),
-                    new GearParameterRow("Pulley Width", "b", "b", pulley.FaceWidth, "mm")
-                };
-                if (pulley.HasFlanges)
-                {
-                    pulleyRows.Add(new GearParameterRow("Flange Diameter", "d_f", "d_o + 2 h_f", pulley.FlangeDiameter, "mm"));
-                }
-
-                return new GearParameterTable($"{pulley.Name} ({pulley.TypeName})", pulleyRows);
+                return ForPulley(pulley);
             }
 
             if (gear is SprocketComponent sprocket)
@@ -136,6 +114,54 @@ namespace Bolsover.Gears.Calculator.Assemblies
             }
 
             return new GearParameterTable($"{gear.Name} ({gear.TypeName})", rows);
+        }
+
+        private static GearParameterTable ForPulley(TimingPulleyComponent pulley)
+        {
+            var profile = pulley.BeltProfile;
+            var rows = new List<GearParameterRow>
+            {
+                new GearParameterRow("Belt Pitch", "p", "p", profile.Pitch, "mm"),
+                new GearParameterRow("Number of Grooves", "z", "z", pulley.Teeth, "-"),
+                new GearParameterRow("Pitch Diameter", "d", "z p / \\pi", pulley.PitchDiameter, "mm"),
+                new GearParameterRow("Pitch Line Differential", "PLD", "PLD", profile.PitchLineDifferential, "mm"),
+                new GearParameterRow("Outside Diameter", "d_o", "d - 2 PLD", pulley.OutsideDiameter, "mm"),
+                new GearParameterRow("Groove Depth (Belt Tooth Height)", "h_t", "h_t", profile.ToothHeight, "mm"),
+                new GearParameterRow("Root Diameter", "d_r", "d_o - 2 h_t", pulley.RootDiameter, "mm")
+            };
+
+            if (profile is HtdProfile htd)
+            {
+                rows.Add(new GearParameterRow("Groove Bottom Radius (Belt Head Radius)", "R_1", "R_1", htd.HeadRadius, "mm"));
+                rows.Add(new GearParameterRow("Groove Edge Radius (Belt Foot Radius)", "R_2", "R_2", htd.FootRadius, "mm"));
+                rows.Add(new GearParameterRow("Groove Width at Outside Diameter", "w", "w", htd.ToothWidth, "mm"));
+                rows.Add(new GearParameterRow("Flank Included Angle", "\\theta", "\\theta", HtdProfile.FlankAngleDeg, "°"));
+            }
+            else if (profile is TrapezoidalBeltProfile classical)
+            {
+                rows.Add(new GearParameterRow("Belt Thickness", "t", "t", classical.BeltThickness, "mm"));
+                rows.Add(new GearParameterRow("Belt Tooth Height", "h_b", "h_b", classical.BeltToothHeight, "mm"));
+                rows.Add(new GearParameterRow("Groove Bottom Width", "w_b", "w_b", classical.BottomWidth, "mm"));
+                rows.Add(new GearParameterRow("Groove Bottom Fillet Radius", "r_b", "r_b", classical.BottomFilletRadius, "mm"));
+                rows.Add(new GearParameterRow("Flank Half Angle", "\\phi", "\\phi", classical.HalfFlankAngleDeg, "°"));
+                rows.Add(new GearParameterRow("Groove Tip Radius", "r_t", "r_t", classical.TipRadius, "mm"));
+            }
+            else if (profile is GtBeltProfile gt)
+            {
+                rows.Add(new GearParameterRow("Belt Thickness", "t", "t", gt.BeltThickness, "mm"));
+                rows.Add(new GearParameterRow("Groove Bottom Radius (R3)", "R_3", "R_3", gt.BottomRadius, "mm"));
+                rows.Add(new GearParameterRow("Groove Flank Radius (R2)", "R_2", "R_2", gt.FlankRadius, "mm"));
+                rows.Add(new GearParameterRow("Groove Edge Radius (R1)", "R_1", "R_1", gt.EdgeRadius, "mm"));
+            }
+
+            rows.Add(new GearParameterRow("Recommended Minimum Grooves", "z_min", "z_min", profile.MinimumTeeth, "-"));
+            rows.Add(new GearParameterRow("Pulley Width", "b", "b", pulley.FaceWidth, "mm"));
+            if (pulley.HasFlanges)
+            {
+                rows.Add(new GearParameterRow("Flange Diameter", "d_f", "d_o + 2 h_f", pulley.FlangeDiameter, "mm"));
+            }
+
+            return new GearParameterTable($"{pulley.Name} ({pulley.TypeName})", rows);
         }
 
         /// <summary>

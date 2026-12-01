@@ -186,6 +186,8 @@
     <Compile Include="Gui\Presenters\NumericLimits.cs" />
     <Compile Include="Gui\Presenters\RackNodeProperties.cs" />
     <Compile Include="Gui\Presenters\PulleyNodeProperties.cs" />
+    <Compile Include="Gui\Presenters\PulleyNodePropertiesBase.cs" />
+    <Compile Include="Gui\Presenters\TimingPulleyNodeProperties.cs" />
     <Compile Include="Gui\Presenters\CycloidalNodeProperties.cs" />
     <Compile Include="Gui\Presenters\BeltNodeProperties.cs" />
     <Compile Include="Gui\Presenters\SprocketNodeProperties.cs" />
@@ -232,6 +234,7 @@
     <Compile Include="Gui\Views\GearTrainForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Gui\Views\TimingBeltDataSheet.cs" />
     <Compile Include="Gui\Views\ReferenceForm.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

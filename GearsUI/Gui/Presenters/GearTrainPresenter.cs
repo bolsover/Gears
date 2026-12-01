@@ -145,10 +145,13 @@ namespace Bolsover.Gears.Gui.Presenters
         /// chooses 20 grooves, or the recommended minimum of the series when that is larger.
         /// </summary>
         public HtdPulleyComponent NewPulley(HtdSeries series, int teeth = 0)
+            => (HtdPulleyComponent)NewPulley(HtdProfile.Get(series), teeth);
+
+        public TimingPulleyComponent NewPulley(TimingBeltProfile profile, int teeth = 0)
         {
             ResetState();
 
-            var pulley = CreatePulley(series, teeth);
+            var pulley = CreatePulley(profile, teeth);
             var shaft = CreateShaft();
             shaft.Mount(pulley, 0.0);
             Assembly.AddShaft(shaft);
@@ -163,12 +166,15 @@ namespace Bolsover.Gears.Gui.Presenters
         /// so it is not connected to the other gears of the train.
         /// </summary>
         public HtdPulleyComponent AddPulleyToShaft(Shaft shaft, HtdSeries series, int teeth = 0)
+            => (HtdPulleyComponent)AddPulleyToShaft(shaft, HtdProfile.Get(series), teeth);
+
+        public TimingPulleyComponent AddPulleyToShaft(Shaft shaft, TimingBeltProfile profile, int teeth = 0)
         {
             EnsureNotPlanetary();
             if (shaft == null) throw new ArgumentNullException(nameof(shaft));
             if (!Assembly.Shafts.Contains(shaft)) throw new ArgumentException("The shaft is not part of the assembly.", nameof(shaft));
 
-            var pulley = CreatePulley(series, teeth);
+            var pulley = CreatePulley(profile, teeth);
             pulley.GetBodyAxialExtent(out var start, out var end);
 
             var offset = 0.0;
@@ -196,12 +202,15 @@ namespace Bolsover.Gears.Gui.Presenters
         /// at least 10 mm between the pulleys). <paramref name="teeth"/> of zero or less gives the new pulley as many grooves as the driver.
         /// </summary>
         public HtdPulleyComponent AddBeltedPulley(HtdPulleyComponent driver, int teeth = 0, double centreDistance = 0.0)
+            => (HtdPulleyComponent)AddBeltedPulley((TimingPulleyComponent)driver, teeth, centreDistance);
+
+        public TimingPulleyComponent AddBeltedPulley(TimingPulleyComponent driver, int teeth = 0, double centreDistance = 0.0)
         {
             EnsureNotPlanetary();
             if (driver == null) throw new ArgumentNullException(nameof(driver));
             if (Assembly.FindMount(driver, out var driverShaft) == null) throw new ArgumentException("The pulley is not part of the assembly.", nameof(driver));
 
-            var driven = CreatePulley(driver.Series, teeth > 0 ? teeth : driver.Teeth);
+            var driven = CreatePulley(driver.BeltProfile, teeth > 0 ? teeth : driver.Teeth);
             driven.FaceWidth = driver.FaceWidth;
             driven.HasFlanges = driver.HasFlanges;
             driven.FlangeHeight = driver.FlangeHeight;
@@ -332,13 +341,15 @@ namespace Bolsover.Gears.Gui.Presenters
 
         private HtdPulleyComponent CreatePulley(HtdSeries series, int teeth)
         {
-            var profile = HtdProfile.Get(series);
-            return new HtdPulleyComponent("Pulley " + (++_gearCounter))
-            {
-                Series = series,
-                Teeth = teeth > 0 ? teeth : Math.Max(20, profile.MinimumTeeth),
-                FaceWidth = profile.StandardBeltWidth
-            };
+            return (HtdPulleyComponent)CreatePulley(HtdProfile.Get(series), teeth);
+        }
+
+        private TimingPulleyComponent CreatePulley(TimingBeltProfile profile, int teeth)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            var pulley = profile.CreatePulley("Pulley " + (++_gearCounter));
+            pulley.Teeth = teeth > 0 ? teeth : Math.Max(20, profile.MinimumTeeth);
+            return pulley;
         }
 
         /// <summary>Replaces the train by a planetary stage (sun, planets, ring and carrier plate).</summary>
@@ -1325,7 +1336,7 @@ namespace Bolsover.Gears.Gui.Presenters
 
             foreach (var belt in Assembly.Belts)
             {
-                var beltText = $"{belt.Name}  HTD {belt.Profile.Name}  {belt.Driver.Name} -> {belt.Driven.Name}  {belt.BeltTeeth} teeth";
+                var beltText = $"{belt.Name}  {belt.BeltProfile.DisplayName}  {belt.Driver.Name} -> {belt.Driven.Name}  {belt.BeltTeeth} teeth";
                 root.Children.Add(new TrainTreeNode(beltText, TrainNodeKind.Belt, belt));
             }
 

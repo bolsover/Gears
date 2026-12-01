@@ -7,53 +7,40 @@ using Bolsover.Gears.Model;
 
 namespace Bolsover.Gears.Model.Assemblies
 {
-    /// <summary>
-    /// A pulley for an HTD (High Torque Drive) timing belt. It has no meshing partner in the gear train: a belt connects pulleys.
-    /// <para>
-    /// Local frame: the pulley axis is Z, the centre is the origin and the toothed width is centred on the Z = 0 mid-plane. Groove 0 is
-    /// centred on the +X axis. The pitch diameter is <c>z p / pi</c> and the outside diameter is the pitch diameter minus twice the pitch
-    /// line differential of the series (see <see cref="HtdProfile"/>).
-    /// </para>
-    /// Every groove is the negative of the belt tooth: a bottom arc of the head radius, two straight flanks with a 14 degree included angle
-    /// that are tangent to it, and a rounded edge of the foot radius where each flank meets the outside diameter. The depth of a groove is
-    /// the belt tooth height. Optional flanges (discs larger than the outside diameter) sit on both sides of the toothed width.
-    /// </summary>
-    public class HtdPulleyComponent : GearComponent
+    public class TimingPulleyComponent : GearComponent
     {
+        private GearGeometry _cachedGeometry;
+        private string _cacheKey;
+        private TimingBeltProfile _beltProfile;
+
+        public TimingPulleyComponent(string id) : base(id)
+        {
+            _beltProfile = HtdProfile.Get(HtdSeries.Htd5M);
+            Module = _beltProfile.Pitch / Math.PI;
+            FaceWidth = _beltProfile.StandardBeltWidth;
+        }
+
         /// <summary>Number of segments of the half bottom arc of a groove; <see cref="HalfGroove"/> has this many plus one points on the arc.</summary>
         public const int BottomArcSteps = 6;
 
         /// <summary>Number of segments of the rounded groove edge.</summary>
         public const int EdgeArcSteps = 4;
-        private const int FlangeSegments = 96;
 
-        private GearGeometry _cachedGeometry;
-        private string _cacheKey;
+        private const int FlangeSegments = 96;
 
         /// <summary>The fewest grooves that are accepted; fewer leave no land between the grooves.</summary>
         public const int AbsoluteMinimumTeeth = 6;
 
-        public HtdPulleyComponent(string id) : base(id)
+        /// <summary>The synchronous-belt profile the pulley is made for.</summary>
+        public virtual TimingBeltProfile BeltProfile
         {
-            Module = Profile.Pitch / Math.PI;
-            FaceWidth = Profile.StandardBeltWidth;
-        }
-
-        private HtdSeries _series = HtdSeries.Htd5M;
-
-        /// <summary>The HTD belt series the pulley is made for.</summary>
-        public HtdSeries Series
-        {
-            get => _series;
+            get => _beltProfile;
             set
             {
-                _series = value;
-                Module = Profile.Pitch / Math.PI;
+                _beltProfile = value ?? throw new ArgumentNullException(nameof(value));
+                Module = _beltProfile.Pitch / Math.PI;
             }
         }
-
-        /// <summary>The dimensions of <see cref="Series"/>.</summary>
-        public HtdProfile Profile => HtdProfile.Get(_series);
 
         /// <summary>Number of grooves.</summary>
         public int Teeth { get; set; } = 20;
@@ -83,22 +70,21 @@ namespace Bolsover.Gears.Model.Assemblies
         public bool HasBoreOrHub => BoreDiameter > 0.0 || HasHub;
 
         public override int ToothCount => Teeth;
-
-        public override double PitchDiameter => Profile.PitchDiameter(Teeth);
+        public override double PitchDiameter => BeltProfile.PitchDiameter(Teeth);
 
         /// <summary>Outside diameter of the toothed part (mm).</summary>
-        public double OutsideDiameter => Profile.OutsideDiameter(Teeth);
+        public double OutsideDiameter => BeltProfile.OutsideDiameter(Teeth);
 
         /// <summary>Diameter at the bottom of the grooves (mm).</summary>
-        public double RootDiameter => Profile.RootDiameter(Teeth);
+        public double RootDiameter => BeltProfile.RootDiameter(Teeth);
 
         /// <summary>Diameter of the flanges (mm); the outside diameter when the pulley has none.</summary>
         public double FlangeDiameter => OutsideDiameter + (HasFlanges ? 2.0 * FlangeHeight : 0.0);
 
         /// <summary>True when the pulley has fewer grooves than the belt makers recommend for the series.</summary>
-        public bool IsBelowRecommendedTeeth => Teeth < Profile.MinimumTeeth;
+        public bool IsBelowRecommendedTeeth => Teeth < BeltProfile.MinimumTeeth;
 
-        public override string TypeName => "HTD " + Profile.Name + " pulley";
+        public override string TypeName => BeltProfile.DisplayName + " pulley";
 
         public override void GetBodyAxialExtent(out double start, out double end)
         {
@@ -111,29 +97,29 @@ namespace Bolsover.Gears.Model.Assemblies
         {
             if (Teeth < AbsoluteMinimumTeeth)
             {
-                throw new InvalidOperationException($"HTD pulley '{Id}': the number of grooves must be at least {AbsoluteMinimumTeeth}.");
+                throw new InvalidOperationException($"{BeltProfile.DisplayName} pulley '{Id}': the number of grooves must be at least {AbsoluteMinimumTeeth}.");
             }
 
-            if (FaceWidth <= 0) throw new InvalidOperationException($"HTD pulley '{Id}': the width must be positive.");
+            if (FaceWidth <= 0) throw new InvalidOperationException($"{BeltProfile.DisplayName} pulley '{Id}': the width must be positive.");
             if (HasFlanges && (FlangeHeight <= 0 || FlangeThickness <= 0))
             {
-                throw new InvalidOperationException($"HTD pulley '{Id}': the flange height and thickness must be positive.");
+                throw new InvalidOperationException($"{BeltProfile.DisplayName} pulley '{Id}': the flange height and thickness must be positive.");
             }
 
             if (RootDiameter <= 0)
             {
-                throw new InvalidOperationException($"HTD pulley '{Id}': {Teeth} grooves are too few for the {Profile.Name} profile.");
+                throw new InvalidOperationException($"{BeltProfile.DisplayName} pulley '{Id}': {Teeth} grooves are too few for this profile.");
             }
 
             if (BoreDiameter < 0 || HubDiameter < 0 || HubLength < 0)
             {
-                throw new InvalidOperationException($"HTD pulley '{Id}': the bore and hub dimensions must not be negative.");
+                throw new InvalidOperationException($"{BeltProfile.DisplayName} pulley '{Id}': the bore and hub dimensions must not be negative.");
             }
 
             if (BoreDiameter > 0 && BoreDiameter >= RootDiameter)
             {
                 throw new InvalidOperationException(
-                    $"HTD pulley '{Id}': the bore of {BoreDiameter:0.###} mm must be smaller than the root diameter of {RootDiameter:0.###} mm.");
+                    $"{BeltProfile.DisplayName} pulley '{Id}': the bore of {BoreDiameter:0.###} mm must be smaller than the root diameter of {RootDiameter:0.###} mm.");
             }
         }
 
@@ -145,10 +131,11 @@ namespace Bolsover.Gears.Model.Assemblies
         {
             Validate();
 
-            var profile = Profile;
+            var profile = BeltProfile;
             var outsideRadius = OutsideDiameter / 2.0;
             var rootRadius = outsideRadius - profile.ToothHeight;
-            var half = HalfGroove(profile);
+            var grooveProfile = profile.Groove;
+            var half = grooveProfile.HalfPoints;
             var halfWidthAtTop = half[half.Count - 1].X;
             var halfAngle = halfWidthAtTop / outsideRadius;
             var step = 2.0 * Math.PI / Teeth;
@@ -156,13 +143,11 @@ namespace Bolsover.Gears.Model.Assemblies
             if (land <= 1e-4)
             {
                 throw new InvalidOperationException(
-                    $"HTD pulley '{Id}': {Teeth} grooves are too few for the {profile.Name} profile; the grooves would overlap.");
+                    $"{profile.DisplayName} pulley '{Id}': {Teeth} grooves are too few; the grooves would overlap.");
             }
 
             // The groove from its left edge to its right edge (increasing angle), in groove coordinates: u across, v up from the bottom.
-            var groove = new List<GearPoint>();
-            for (var i = half.Count - 1; i >= 1; i--) groove.Add(new GearPoint(-half[i].X, half[i].Y));
-            groove.AddRange(half);
+            var groove = grooveProfile.FullPoints;
 
             var outline = new List<GearPoint>();
             for (var k = 0; k < Teeth; k++)
@@ -188,59 +173,8 @@ namespace Bolsover.Gears.Model.Assemblies
         /// </summary>
         public static List<GearPoint> HalfGroove(HtdProfile profile)
         {
-            var headRadius = profile.HeadRadius;
-            var depth = profile.ToothHeight;
-            var theta0 = (90.0 - HtdProfile.FlankAngleDeg / 2.0) * Math.PI / 180.0;
-
-            var points = new List<GearPoint>();
-            for (var i = 0; i <= BottomArcSteps; i++)
-            {
-                var theta = theta0 * i / BottomArcSteps;
-                points.Add(new GearPoint(headRadius * Math.Sin(theta), headRadius * (1.0 - Math.Cos(theta))));
-            }
-
-            // The flank leaves the bottom arc along its tangent and meets the outside diameter at the corner.
-            var flankU = Math.Cos(theta0);
-            var flankV = Math.Sin(theta0);
-            var start = points[points.Count - 1];
-            var flankLength = (depth - start.Y) / flankV;
-            var cornerU = start.X + flankLength * flankU;
-
-            // Rounded edge: an arc of the foot radius tangent to the flank and to the line v = depth.
-            var downU = -flankU;
-            var downV = -flankV;
-            var alpha = Math.Acos(downU);
-            var tangentHalf = Math.Tan(alpha / 2.0);
-            var radius = Math.Min(profile.FootRadius, 0.9 * flankLength * tangentHalf);
-            var tangentLength = radius / tangentHalf;
-
-            var t1U = cornerU + tangentLength * downU;
-            var t1V = depth + tangentLength * downV;
-            var t2U = cornerU + tangentLength;
-            var t2V = depth;
-
-            var bisectU = downU + 1.0;
-            var bisectV = downV;
-            var bisectLength = Math.Sqrt(bisectU * bisectU + bisectV * bisectV);
-            var centreDistance = radius / Math.Sin(alpha / 2.0);
-            var centreU = cornerU + bisectU / bisectLength * centreDistance;
-            var centreV = depth + bisectV / bisectLength * centreDistance;
-
-            var a1 = Math.Atan2(t1V - centreV, t1U - centreU);
-            var a2 = Math.Atan2(t2V - centreV, t2U - centreU);
-            var sweep = a2 - a1;
-            while (sweep > Math.PI) sweep -= 2.0 * Math.PI;
-            while (sweep <= -Math.PI) sweep += 2.0 * Math.PI;
-
-            for (var i = 0; i <= EdgeArcSteps; i++)
-            {
-                var a = a1 + sweep * i / EdgeArcSteps;
-                points.Add(new GearPoint(centreU + radius * Math.Cos(a), centreV + radius * Math.Sin(a)));
-            }
-
-            // The last point is exactly on the outside diameter.
-            points[points.Count - 1] = new GearPoint(points[points.Count - 1].X, depth);
-            return points;
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            return new List<GearPoint>(profile.Groove.HalfPoints);
         }
 
         /// <summary>
@@ -249,7 +183,8 @@ namespace Bolsover.Gears.Model.Assemblies
         /// </summary>
         public override GearGeometry BuildGeometry()
         {
-            var key = string.Join("|", _series, Teeth, FaceWidth, HasFlanges, FlangeHeight, FlangeThickness, BoreDiameter, HubDiameter, HubLength);
+            var key = string.Join("|", BeltProfile.DisplayName, Teeth, FaceWidth, HasFlanges, FlangeHeight, FlangeThickness,
+                BoreDiameter, HubDiameter, HubLength);
             if (_cachedGeometry == null || _cacheKey != key)
             {
                 _cachedGeometry = CreateGeometry();
@@ -365,11 +300,11 @@ namespace Bolsover.Gears.Model.Assemblies
         /// <summary>The end face of the toothed part with a bore: a ring to a circle just inside the roots, and one cell per groove outside it.</summary>
         private void AddToothedCap(GearMesh3DBuilder.Mesh3D mesh, List<GearPoint> outline, double z, bool facesUp, double boreRadius, int cellSteps)
         {
-            var profile = Profile;
+            var profile = BeltProfile;
             var rootRadius = OutsideDiameter / 2.0 - profile.ToothHeight;
             var ringRadius = rootRadius - Math.Min(0.5, (rootRadius - boreRadius) / 2.0);
             var step = 2.0 * Math.PI / Teeth;
-            var halfCount = HalfGroove(profile).Count;
+            var halfCount = profile.Groove.HalfPoints.Count;
             var block = 2 * halfCount; // the points of one groove and the middle of the land after it
             var bottom = halfCount - 1;
 
@@ -480,6 +415,58 @@ namespace Bolsover.Gears.Model.Assemblies
             var offset = target.Vertices.Count;
             target.Vertices.AddRange(extra.Vertices);
             target.TriangleIndices.AddRange(extra.TriangleIndices.Select(i => i + offset));
+        }
+    }
+
+    /// <summary>
+    /// A pulley for an HTD (High Torque Drive) timing belt. It has no meshing partner in the gear train: a belt connects pulleys.
+    /// <para>
+    /// Local frame: the pulley axis is Z, the centre is the origin and the toothed width is centred on the Z = 0 mid-plane. Groove 0 is
+    /// centred on the +X axis. The pitch diameter is <c>z p / pi</c> and the outside diameter is the pitch diameter minus twice the pitch
+    /// line differential of the series (see <see cref="HtdProfile"/>).
+    /// </para>
+    /// Every groove is the negative of the belt tooth: a bottom arc of the head radius, two straight flanks with a 14 degree included angle
+    /// that are tangent to it, and a rounded edge of the foot radius where each flank meets the outside diameter. The depth of a groove is
+    /// the belt tooth height. Optional flanges (discs larger than the outside diameter) sit on both sides of the toothed width.
+    /// </summary>
+    public class HtdPulleyComponent : TimingPulleyComponent
+    {
+        private HtdSeries _series = HtdSeries.Htd5M;
+
+        public HtdPulleyComponent(string id) : base(id)
+        {
+            BeltProfile = Profile;
+            Module = Profile.Pitch / Math.PI;
+            FaceWidth = Profile.StandardBeltWidth;
+        }
+
+        /// <summary>The HTD belt series the pulley is made for.</summary>
+        public HtdSeries Series
+        {
+            get => _series;
+            set
+            {
+                _series = value;
+                BeltProfile = Profile;
+            }
+        }
+
+        /// <summary>The dimensions of <see cref="Series"/>.</summary>
+        public HtdProfile Profile => HtdProfile.Get(_series);
+
+        public override TimingBeltProfile BeltProfile
+        {
+            get => base.BeltProfile;
+            set
+            {
+                if (!(value is HtdProfile htdProfile))
+                {
+                    throw new ArgumentException("An HTD pulley requires an HTD profile.", nameof(value));
+                }
+
+                _series = htdProfile.Series;
+                base.BeltProfile = value;
+            }
         }
     }
 }

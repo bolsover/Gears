@@ -1,6 +1,28 @@
-# HTD Pulleys and Timing Belts
+# Timing Pulleys and Belts
 
-<link-summary>Formulae and engineering requirements for HTD (High Torque Drive) pulleys and timing belts.</link-summary>
+<link-summary>Profile data, geometry and engineering requirements for HTD, classical and Gates GT timing pulleys and belts.</link-summary>
+
+Gears supports HTD (High Torque Drive), ISO 5294/5296-1 classical pitch codes MXL, XL, L, H, XH and XXH, and Gates PowerGrip GT curvilinear profiles 2MR, 3MR and 5MR. A pulley and its belt must use the same profile. The profile choices are grouped by family in the **Pulley** menu.
+
+## Classical and GT profile data
+
+All dimensions are in millimetres. `PLD` is the pitch line differential; `h_g` is pulley groove depth, and `h_t` is belt tooth height.
+
+| Family | Profile | Pitch | PLD | $h_g$ | $h_t$ | Belt thickness | Recommended minimum grooves | Common width |
+|--------|---------|------:|----:|------:|------:|---------------:|-----------------------------:|-------------:|
+| Classical | MXL | 2.032 | 0.254 | 0.64 | 0.61 | 0.84 | 10 | 6.35 |
+| Classical | XL | 5.080 | 0.254 | 1.40 | 1.27 | 1.32 | 10 | 9.652 |
+| Classical | L | 9.525 | 0.381 | 2.13 | 1.91 | 3.05 | 10 | 19.05 |
+| Classical | H | 12.700 | 0.675 | 2.59 | 2.29 | 4.19 | 14 | 38.10 |
+| Classical | XH | 22.225 | 1.397 | 6.88 | 5.84 | 7.90 | 18 | 50.80 |
+| Classical | XXH | 31.750 | 1.524 | 10.29 | 6.99 | 12.17 | 18 | 76.20 |
+| GT | 2MR | 2.000 | 0 | 0.71 | 0.71 | 1.52 | 10 | 6.0 |
+| GT | 3MR | 3.000 | 0 | 1.12 | 1.12 | 2.41 | 12 | 9.0 |
+| GT | 5MR | 5.000 | 0 | 1.92 | 1.92 | 3.81 | 14 | 15.0 |
+
+Classical grooves have a flat bottom, bottom fillets, straight flanks and rounded top edges. GT grooves use a curved bottom, tangent flank arcs and rounded edges. In each family the belt tooth is the negative of the pulley groove; the belt back thickness is belt thickness minus belt tooth height.
+
+The linked Roymech page provides pitches and pulley diameter examples. Groove-form values, belt thicknesses and other profile constants are compiled from the relevant standard or belt-maker profile data, not from that page; verify them against a current supplier catalogue before manufacture.
 
 An HTD belt has a **curvilinear** tooth: a circular head and a rounded root. It carries more torque than a trapezoidal timing belt and runs with
 little backlash. The pulley groove is the negative of the belt tooth, so the groove bottom has the belt head radius
@@ -10,7 +32,7 @@ outside diameter of the pulley.
 
 The series are named after the pitch in millimetres: 3M, 5M, 8M and 14M.
 
-## Belt series data
+## HTD belt series data
 
 All dimensions in millimetres.
 
@@ -28,7 +50,7 @@ The 3M head radius, foot radius and tooth width were not found in the published 
 5M tooth and are approximate. Check them against the data of the belt maker before manufacturing a 3M pulley.
 </note>
 
-## Pulley
+## HTD pulley
 
 | No | Item | Symbol | Formula | 5M, 20 grooves | 5M, 40 grooves |
 |----|------|--------|---------|----------------|----------------|
@@ -89,14 +111,14 @@ direction.
 
 | Parameter | Limit |
 |-----------|-------|
-| Number of grooves | at least 6; fewer than the recommended minimum for the series is accepted but flagged |
+| Number of grooves | at least 6; fewer than the recommended minimum for the profile is accepted but flagged |
 | Pulley width | greater than 0 |
 | Flange height and thickness | greater than 0 when flanges are on |
 | Root diameter | greater than 0 |
 | Groove land | the grooves must not overlap |
 | Bore, hub diameter, hub length | not negative |
 | Bore | smaller than the root diameter |
-| Belt series | driver and driven pulley must be the same series |
+| Belt profile | driver and driven pulley must use the same family and profile |
 | Belt centre distance | greater than half the sum of the largest pulley diameters (flange included) |
 
 <seealso>

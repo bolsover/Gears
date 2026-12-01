@@ -7,38 +7,53 @@ using Bolsover.Gears.Model.Assemblies;
 namespace Bolsover.Gears.Calculator.Alibre
 {
 
-    /// <summary>Builds the <see cref="PulleySketch"/> of an <see cref="HtdPulleyComponent"/>.</summary>
+    /// <summary>Builds the <see cref="PulleySketch"/> of a synchronous-belt pulley.</summary>
     public static class PulleySketchBuilder
     {
         private const int Decimals = 7;
 
         /// <summary>The part name, for example <c>HtdPulley_5M_Z20_B15</c>.</summary>
-        public static string PartName(HtdPulleyComponent pulley)
+        public static string PartName(TimingPulleyComponent pulley)
         {
             if (pulley == null) throw new ArgumentNullException(nameof(pulley));
-            return string.Format(CultureInfo.InvariantCulture, "HtdPulley_{0}_Z{1}_B{2:0.##}", pulley.Profile.Name, pulley.Teeth, pulley.FaceWidth);
+            return string.Format(CultureInfo.InvariantCulture, "{0}Pulley_{1}_Z{2}_B{3:0.##}", pulley.BeltProfile.PartPrefix,
+                pulley.BeltProfile.Name, pulley.Teeth, pulley.FaceWidth);
         }
 
-        public static PulleySketch Build(HtdPulleyComponent pulley)
+        public static string PartName(HtdPulleyComponent pulley) => PartName((TimingPulleyComponent)pulley);
+
+        public static PulleySketch Build(TimingPulleyComponent pulley)
         {
             if (pulley == null) throw new ArgumentNullException(nameof(pulley));
             pulley.Validate();
 
-            var profile = pulley.Profile;
+            var profile = pulley.BeltProfile;
             var outsideRadius = pulley.OutsideDiameter / 2.0;
             var rootRadius = outsideRadius - profile.ToothHeight;
-            var half = HtdPulleyComponent.HalfGroove(profile);
+            var groove = profile.Groove;
+            var half = groove.HalfPoints;
             var step = 2.0 * Math.PI / pulley.Teeth;
             var halfAngle = half[half.Count - 1].X / outsideRadius;
             if (step - 2.0 * halfAngle <= 1e-4)
             {
                 throw new InvalidOperationException(
-                    $"HTD pulley '{pulley.Id}': {pulley.Teeth} grooves are too few for the {profile.Name} profile; the grooves would overlap.");
+                    $"Pulley '{pulley.Id}': {pulley.Teeth} grooves are too few for the {profile.DisplayName} profile; the grooves would overlap.");
             }
 
-            // half[0..BottomArcSteps] is the bottom arc, half[BottomArcSteps + 1..] the rounded edge; the flank joins the two.
-            var flankStart = HtdPulleyComponent.BottomArcSteps;
-            var edgeStart = flankStart + 1;
+            var edgeSectionIndex = -1;
+            for (var i = 0; i < groove.HalfSections.Count; i++)
+            {
+                if (string.Equals(groove.HalfSections[i].Name, "Edge", StringComparison.Ordinal))
+                {
+                    edgeSectionIndex = i;
+                    break;
+                }
+            }
+
+            if (edgeSectionIndex < 0) throw new InvalidOperationException($"Profile '{profile.DisplayName}' has no edge section.");
+            var edgeStart = 0;
+            for (var i = 0; i < edgeSectionIndex; i++) edgeStart += groove.HalfSections[i].Points.Count - 1;
+            var flankStart = edgeStart - 1;
 
             GearPoint Map(double sign, GearPoint p)
             {
@@ -93,6 +108,8 @@ namespace Bolsover.Gears.Calculator.Alibre
 
             return new PulleySketch(tooth, flange);
         }
+
+        public static PulleySketch Build(HtdPulleyComponent pulley) => Build((TimingPulleyComponent)pulley);
 
         private static IReadOnlyList<ToothSketchFigure> Rectangle(double radius, double z0, double z1)
         {

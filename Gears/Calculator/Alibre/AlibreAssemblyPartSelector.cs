@@ -20,7 +20,7 @@ namespace Bolsover.Gears.Calculator.Alibre
                     if (!IsExportable(mount.Component))
                     {
                         throw new InvalidOperationException(
-                            $"Gear '{mount.Component.Id}' cannot be exported to Alibre yet; only involute gears, racks, worms, worm wheels, bevel gears and HTD pulleys can.");
+                            $"Gear '{mount.Component.Id}' cannot be exported to Alibre yet; only involute gears, racks, worms, worm wheels, bevel gears and timing pulleys can.");
                     }
 
                     parts.Add(new KeyValuePair<GearComponent, Transform3D>(mount.Component, AlibrePartPlacement.GetPartPlacement(shaft, mount)));
@@ -102,7 +102,7 @@ namespace Bolsover.Gears.Calculator.Alibre
         internal static bool IsExportable(GearComponent component)
         {
             return component is InvoluteGearComponent || component is RackComponent || component is WormComponent || component is WormWheelComponent
-                || component is BevelGearComponent || component is HtdPulleyComponent || component is SprocketComponent || component is CycloidalGearComponent;
+                || component is BevelGearComponent || component is TimingPulleyComponent || component is SprocketComponent || component is CycloidalGearComponent;
         }
 
         internal static bool IsHerringbone(GearComponent component)

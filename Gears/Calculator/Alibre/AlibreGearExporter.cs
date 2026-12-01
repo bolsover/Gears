@@ -287,7 +287,7 @@ namespace Bolsover.Gears.Calculator.Alibre
 
         /// <summary>
         /// Creates a timing belt in a new Alibre part: a sketch of the outer loop of the belt (straight runs and an arc round each pulley)
-        /// and the inner loop with the HTD teeth (splines, lines and arcs) on the XY plane, extruded mid-plane to the belt width. The driver pulley's axis is the
+        /// and the inner loop with the profile teeth (splines, lines and arcs) on the XY plane, extruded mid-plane to the belt width. The driver pulley's axis is the
         /// Z axis and the driven pulley lies on the line of centres in the XY plane. Throws <see cref="InvalidOperationException"/> when the
         /// belt cannot be drawn or Alibre rejects a step. <paramref name="driverPhaseRad"/> is the phase of the driver pulley's mount (the
         /// teeth are placed in its grooves); a caller without a mount phase gets phase 0.
@@ -391,12 +391,12 @@ namespace Bolsover.Gears.Calculator.Alibre
         /// <summary>
         /// Location of an exported part in the assembly: the shaft placement, then the axial offset along the shaft. An exported part is
         /// extruded from the sketch plane up to its face width, while the offset locates the mid-plane, hence the half face width.
-        /// A herringbone part is mirrored about the sketch plane, and an HTD pulley is extruded mid-plane about it, so both already lie on
+        /// A herringbone part is mirrored about the sketch plane, and a timing pulley is extruded mid-plane about it, so both already lie on
         /// the mid-plane and have no such shift.
         /// Every part is then moved by the local motion of its mount phase, as in the 3D scene: turned about the
         /// shaft axis by the phase, or slid along its length for a rack. The phase includes the half tooth that the mesh solvers give a driven
         /// gear, the angle of the line of centres and, for the driver, the rotation of its own shaft, so a meshed train is exported in the pose
-        /// shown in the application. An HTD pulley is turned the same way so that its grooves meet the teeth of the belt (see
+        /// shown in the application. A timing pulley is turned the same way so that its grooves meet the teeth of the belt (see
         /// <see cref="Bolsover.Gears.Calculator.Assemblies.BeltRegistration"/>). At phase 0 the placement is only the shaft placement and the
         /// axial translation. A bevel gear is turned about the shaft axis by the phase before its part frame (see <see cref="GetBevelPartFrame"/>);
         /// the axial shift is along that axis, so it commutes with the turn and the order is that of the scene.
@@ -443,7 +443,7 @@ namespace Bolsover.Gears.Calculator.Alibre
                     return Export(wheel);
                 case BevelGearComponent bevel:
                     return Export(bevel);
-                case HtdPulleyComponent pulley:
+                case TimingPulleyComponent pulley:
                     return Export(pulley);
                 case SprocketComponent sprocket:
                     return Export(sprocket);
@@ -462,13 +462,13 @@ namespace Bolsover.Gears.Calculator.Alibre
         }
 
         /// <summary>
-        /// Creates an HTD timing belt pulley in a new Alibre part: a closed sketch of one groove cell (a wedge one pitch wide) on the XY plane,
+        /// Creates a synchronous-belt pulley in a new Alibre part: a closed sketch of one groove cell (a wedge one pitch wide) on the XY plane,
         /// extruded mid-plane (half the width to each side of the plane), a circular pattern of that cell about the Z axis, and, for a pulley
         /// with flanges, a revolve of the flange on the positive side (sketched on the plane that holds the Z axis) about the Z axis and a
         /// mirror of that flange across the XY plane for the other one. The body runs from z = -width / 2 to z = width / 2, so the sketch
         /// plane is the mid-plane; the bore and hub are not part of the export.
         /// </summary>
-        public IADPartSession Export(HtdPulleyComponent pulley)
+        public IADPartSession Export(TimingPulleyComponent pulley)
         {
             var plan = PulleySketchBuilder.Build(pulley);
             var cell = plan.Tooth;
@@ -536,6 +536,8 @@ namespace Bolsover.Gears.Calculator.Alibre
                 throw new InvalidOperationException($"Alibre export of pulley '{pulley.Id}' failed while {stage}: {ex.Message}", ex);
             }
         }
+
+        public IADPartSession Export(HtdPulleyComponent pulley) => Export((TimingPulleyComponent)pulley);
 
         /// <summary>
         /// Creates an ISO 606 roller chain sprocket in a new Alibre part: a closed sketch of one tooth cell (a wedge one pitch wide, with the

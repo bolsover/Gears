@@ -15,40 +15,24 @@ namespace Bolsover.Gears.Model.Assemblies
     /// given in the sources that were found; they are scaled from the 5M tooth and are approximate.
     /// </para>
     /// </summary>
-    public sealed class HtdProfile
+    public sealed class HtdProfile : TimingBeltProfile
     {
         private HtdProfile(
             HtdSeries series, string name, double pitch, double pitchLineDifferential, double toothHeight, double headRadius,
             double footRadius, double toothWidth, double beltThickness, int minimumTeeth)
+            : base("HTD", name, "ISO 13050 / Gates PowerGrip HTD", "Htd", pitch, pitchLineDifferential,
+                toothHeight, toothHeight, beltThickness, minimumTeeth, StandardWidth(series))
         {
             Series = series;
-            Name = name;
-            Pitch = pitch;
-            PitchLineDifferential = pitchLineDifferential;
-            ToothHeight = toothHeight;
             HeadRadius = headRadius;
             FootRadius = footRadius;
             ToothWidth = toothWidth;
-            BeltThickness = beltThickness;
-            MinimumTeeth = minimumTeeth;
         }
 
         /// <summary>Included angle between the two flanks of a groove (degrees).</summary>
         public const double FlankAngleDeg = 14.0;
 
         public HtdSeries Series { get; }
-
-        /// <summary>Designation, for example "5M".</summary>
-        public string Name { get; }
-
-        /// <summary>Distance between two teeth along the pitch line (mm).</summary>
-        public double Pitch { get; }
-
-        /// <summary>Distance between the pitch circle and the outside diameter (mm): the pitch line lies inside the belt's tension cord.</summary>
-        public double PitchLineDifferential { get; }
-
-        /// <summary>Height of the belt tooth, and so the depth of the pulley groove (mm).</summary>
-        public double ToothHeight { get; }
 
         /// <summary>Radius of the belt tooth head, and so of the groove bottom (mm).</summary>
         public double HeadRadius { get; }
@@ -59,35 +43,28 @@ namespace Bolsover.Gears.Model.Assemblies
         /// <summary>Width of the belt tooth, and so of the groove at the outside diameter (mm), for reference.</summary>
         public double ToothWidth { get; }
 
-        /// <summary>Overall belt thickness (mm), for reference.</summary>
-        public double BeltThickness { get; }
-
-        /// <summary>Smallest number of teeth that the belt makers recommend.</summary>
-        public int MinimumTeeth { get; }
-
-        /// <summary>A common belt width for this series (mm), used as the default width of a pulley.</summary>
-        public double StandardBeltWidth
+        protected override GrooveProfile CreateGroove()
         {
-            get
-            {
-                switch (Series)
-                {
-                    case HtdSeries.Htd3M: return 9.0;
-                    case HtdSeries.Htd5M: return 15.0;
-                    case HtdSeries.Htd8M: return 20.0;
-                    default: return 40.0;
-                }
-            }
+            return GrooveGeometry.CreateHtd(this);
         }
 
-        /// <summary>Pitch diameter of a pulley with <paramref name="teeth"/> grooves: z p / pi.</summary>
-        public double PitchDiameter(int teeth) => teeth * Pitch / Math.PI;
+        public override TimingPulleyComponent CreatePulley(string id)
+        {
+            var pulley = new HtdPulleyComponent(id) { Series = Series };
+            pulley.FaceWidth = StandardBeltWidth;
+            return pulley;
+        }
 
-        /// <summary>Outside diameter of a pulley with <paramref name="teeth"/> grooves: pitch diameter - 2 x pitch line differential.</summary>
-        public double OutsideDiameter(int teeth) => PitchDiameter(teeth) - 2.0 * PitchLineDifferential;
-
-        /// <summary>Diameter at the bottom of the grooves: outside diameter - 2 x groove depth.</summary>
-        public double RootDiameter(int teeth) => OutsideDiameter(teeth) - 2.0 * ToothHeight;
+        private static double StandardWidth(HtdSeries series)
+        {
+            switch (series)
+            {
+                case HtdSeries.Htd3M: return 9.0;
+                case HtdSeries.Htd5M: return 15.0;
+                case HtdSeries.Htd8M: return 20.0;
+                default: return 40.0;
+            }
+        }
 
         private static readonly HtdProfile[] All =
         {
@@ -111,6 +88,5 @@ namespace Bolsover.Gears.Model.Assemblies
             throw new ArgumentOutOfRangeException(nameof(series), series, "Unknown HTD series.");
         }
 
-        public override string ToString() => "HTD " + Name;
     }
 }

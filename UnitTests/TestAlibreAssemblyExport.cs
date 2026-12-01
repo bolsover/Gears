@@ -240,6 +240,20 @@ namespace UnitTests
             Assert.IsTrue(AlibreGearExporter.IsExportable(new WormWheelComponent("ww")));
             Assert.IsTrue(AlibreGearExporter.IsExportable(new BevelGearComponent("b")));
             Assert.IsTrue(AlibreGearExporter.IsExportable(new HtdPulleyComponent("p")));
+            Assert.IsTrue(AlibreGearExporter.IsExportable(TimingBeltProfiles.Find("Classical", "XL").CreatePulley("classical")));
+            Assert.IsTrue(AlibreGearExporter.IsExportable(TimingBeltProfiles.Find("GT", "5MR").CreatePulley("gt")));
+        }
+
+        [TestCase("Classical", "XL")]
+        [TestCase("GT", "5MR")]
+        public void GetAssemblyParts_IncludesNewTimingPulleyProfiles(string family, string name)
+        {
+            var assembly = new GearAssembly();
+            assembly.AddShaft(new Shaft("s1")).Mount(TimingBeltProfiles.Find(family, name).CreatePulley("p"));
+
+            var parts = AlibreGearExporter.GetAssemblyParts(assembly);
+
+            CollectionAssert.AreEqual(new[] { "p" }, parts.Select(part => part.Key.Id).ToArray());
         }
     }
 }

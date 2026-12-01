@@ -198,11 +198,11 @@ namespace Bolsover.Gears.Gui.Views
                     ShowMessage(string.Format(CultureInfo.InvariantCulture, "Exported {0} (worm wheel, {1} teeth, axial module {2:0.###}, helix angle {3:0.###} degrees) to a new Alibre part.", wheel.Id, wheel.Teeth, wheel.Module, wheel.LeadAngleDeg), false);
                     break;
                 }
-                case HtdPulleyComponent pulley:
+                case TimingPulleyComponent pulley:
                 {
                     ShowMessage($"Exporting {pulley.Id} to Alibre…", false);
                     Exporter.Export(pulley);
-                    ShowMessage(string.Format(CultureInfo.InvariantCulture, "Exported {0} (HTD {1} pulley, {2} grooves, {3:0.###} mm pitch diameter) to a new Alibre part.", pulley.Id, pulley.Profile.Name, pulley.Teeth, pulley.PitchDiameter), false);
+                    ShowMessage(string.Format(CultureInfo.InvariantCulture, "Exported {0} ({1} pulley, {2} grooves, {3:0.###} mm pitch diameter) to a new Alibre part.", pulley.Id, pulley.BeltProfile.DisplayName, pulley.Teeth, pulley.PitchDiameter), false);
                     break;
                 }
                 case SprocketComponent sprocket:
@@ -230,7 +230,7 @@ namespace Bolsover.Gears.Gui.Views
                 {
                     ShowMessage($"Exporting {belt.Id} to Alibre...", false);
                     Exporter.Export(belt);
-                    ShowMessage(string.Format(CultureInfo.InvariantCulture, "Exported {0} (HTD {1} belt without teeth, {2:0.###} mm wide, {3} teeth long) to a new Alibre part.", belt.Id, belt.Profile.Name, belt.Width, belt.BeltTeeth), false);
+                    ShowMessage(string.Format(CultureInfo.InvariantCulture, "Exported {0} ({1} belt without teeth, {2:0.###} mm wide, {3} teeth long) to a new Alibre part.", belt.Id, belt.BeltProfile.DisplayName, belt.Width, belt.BeltTeeth), false);
                     break;
                 }
                 case RollerChain chain:
@@ -245,7 +245,7 @@ namespace Bolsover.Gears.Gui.Views
                     ExportShaftToAlibre(shaft);
                     break;
                 default:
-                    throw new InvalidOperationException("Select a gear, rack, worm, worm wheel, bevel gear, cycloidal gear, HTD pulley, sprocket, timing belt, roller chain, shaft or planetary carrier to export to Alibre.");
+                    throw new InvalidOperationException("Select a gear, rack, worm, worm wheel, bevel gear, cycloidal gear, timing pulley, sprocket, timing belt, roller chain, shaft or planetary carrier to export to Alibre.");
             }
         }
     }

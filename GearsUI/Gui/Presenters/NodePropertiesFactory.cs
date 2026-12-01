@@ -27,7 +27,7 @@ namespace Bolsover.Gears.Gui.Presenters
                 case BevelGearComponent:
                 case WormComponent:
                 case WormWheelComponent:
-                case HtdPulleyComponent:
+                case TimingPulleyComponent:
                 case SprocketComponent:
                 case CycloidalGearComponent:
                 {
@@ -39,6 +39,7 @@ namespace Bolsover.Gears.Gui.Presenters
                     {
                         RackComponent rack => new RackNodeProperties(_presenter, rack, componentMount, relation),
                         HtdPulleyComponent pulley => new PulleyNodeProperties(_presenter, pulley, componentMount, relation),
+                        TimingPulleyComponent pulley => new TimingPulleyNodeProperties(_presenter, pulley, componentMount, relation),
                         SprocketComponent sprocket => new SprocketNodeProperties(_presenter, sprocket, componentMount, relation),
                         CycloidalGearComponent cycloidal => new CycloidalNodeProperties(_presenter, cycloidal, componentMount, relation),
                         HypoidGearComponent hypoid => new HypoidNodeProperties(_presenter, hypoid, componentMount, relation),
