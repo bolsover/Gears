@@ -5,51 +5,6 @@ using Bolsover.Gears.Model.Assemblies;
 
 namespace Bolsover.Gears.Calculator.Assemblies
 {
-    /// <summary>The kinds of piece that make up the outline of a cycloidal gear.</summary>
-    public enum CycloidalPieceKind
-    {
-        Line,
-
-        /// <summary>A circular arc about <see cref="CycloidalPiece.Centre"/>, anticlockwise from start to end.</summary>
-        Arc
-    }
-
-    /// <summary>One line or arc of the outline of a cycloidal gear (millimetres, in the gear plane).</summary>
-    public sealed class CycloidalPiece
-    {
-        public CycloidalPiece(CycloidalPieceKind kind, string name, GearPoint start, GearPoint end, GearPoint centre)
-        {
-            Kind = kind;
-            Name = name;
-            Start = start;
-            End = end;
-            Centre = centre;
-        }
-
-        public CycloidalPieceKind Kind { get; }
-        public string Name { get; }
-        public GearPoint Start { get; }
-        public GearPoint End { get; }
-
-        /// <summary>Centre of an arc; not used for a line.</summary>
-        public GearPoint Centre { get; }
-    }
-
-    /// <summary>The outline of a cycloidal gear as pieces for a sketch and as a closed ring of points for the 3D view.</summary>
-    public sealed class CycloidalOutline
-    {
-        public CycloidalOutline(IReadOnlyList<CycloidalPiece> pieces, IReadOnlyList<GearPoint> ring)
-        {
-            Pieces = pieces;
-            Ring = ring;
-        }
-
-        /// <summary>The lines and arcs of the closed outline. Each arc runs anticlockwise from its start to its end.</summary>
-        public IReadOnlyList<CycloidalPiece> Pieces { get; }
-
-        /// <summary>The points of the outline running anticlockwise, the first point not repeated.</summary>
-        public IReadOnlyList<GearPoint> Ring { get; }
-    }
 
     /// <summary>
     /// Builds the outline of a <see cref="CycloidalGearComponent"/>. For tooth <c>i</c> with its tip at the angle <c>a</c> and half tooth

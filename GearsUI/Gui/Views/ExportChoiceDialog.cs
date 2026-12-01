@@ -3,17 +3,6 @@ using System.Windows.Forms;
 
 namespace Bolsover.Gears.Gui.Views
 {
-    /// <summary>What to do with several selected parts when they are exported to Alibre.</summary>
-    public enum ExportChoice
-    {
-        Cancel,
-
-        /// <summary>Export each selected part as its own new Alibre part.</summary>
-        SeparateParts,
-
-        /// <summary>Export the selected parts as one new Alibre assembly.</summary>
-        Assembly
-    }
 
     /// <summary>Asks whether the selected parts are saved as separate Alibre parts or as one assembly.</summary>
     public sealed class ExportChoiceDialog : Form

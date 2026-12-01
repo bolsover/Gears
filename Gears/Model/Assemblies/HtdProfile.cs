@@ -3,14 +3,6 @@ using System.Collections.Generic;
 
 namespace Bolsover.Gears.Model.Assemblies
 {
-    /// <summary>The HTD (High Torque Drive) belt series that have pulleys here. The number is the pitch in millimetres.</summary>
-    public enum HtdSeries
-    {
-        Htd3M,
-        Htd5M,
-        Htd8M,
-        Htd14M
-    }
 
     /// <summary>
     /// Dimensions of one HTD series (all in millimetres). HTD belts have a curvilinear tooth: a circular head and a rounded root. The

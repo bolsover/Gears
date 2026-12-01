@@ -3,34 +3,6 @@ using System.Collections.Generic;
 
 namespace Bolsover.Gears.Model.Assemblies
 {
-    /// <summary>The ISO 606 (DIN 8187) B-series simplex roller chains that have sprockets here. The number is the pitch in sixteenths of an inch.</summary>
-    public enum ChainSeries
-    {
-        B06,
-        B08,
-        B10,
-        B12,
-        B16,
-        B20,
-        B24,
-        B28,
-        B32,
-        B40
-    }
-
-    /// <summary>
-    /// Which end of the tolerance band of the ISO 606 tooth form is drawn. The standard gives each of the roller seating radius, the seating
-    /// angle, the tooth flank radius and the tip diameter as a minimum and a maximum; the two forms use the values the standard groups
-    /// together.
-    /// </summary>
-    public enum SprocketToothForm
-    {
-        /// <summary>Maximum seating radius and flank radius, minimum seating angle, maximum tip diameter: the widest gap and the tallest tooth.</summary>
-        Maximum,
-
-        /// <summary>Minimum seating radius and flank radius, maximum seating angle, minimum tip diameter: the tightest gap and the shortest tooth.</summary>
-        Minimum
-    }
 
     /// <summary>
     /// Dimensions of one ISO 606 B-series chain (all in millimetres) and the ISO 606 sprocket tooth-form formulae for it.

@@ -10,20 +10,6 @@ using Markdig;
 
 namespace Bolsover.Gears.Gui.Views
 {
-    public sealed class MarkdownTopic
-    {
-        internal MarkdownTopic(string filePath, string title)
-        {
-            FilePath = filePath;
-            Title = title;
-            Children = new List<MarkdownTopic>();
-        }
-
-        public string FilePath { get; }
-        public string Title { get; }
-        public IList<MarkdownTopic> Children { get; }
-    }
-
     public static class MarkdownTopicRenderer
     {
         private const string StartPage = "Gears-Overview.md";

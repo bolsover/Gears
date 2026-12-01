@@ -21,47 +21,51 @@ namespace Bolsover.Gears.Gui.Presenters
             var planetary = _presenter.Planetary;
             if (planetary != null) return new PlanetaryNodeProperties(_presenter, planetary);
 
-            if (selected is RackComponent || selected is BevelGearComponent || selected is WormComponent || selected is WormWheelComponent
-                || selected is HtdPulleyComponent || selected is SprocketComponent || selected is CycloidalGearComponent)
+            switch (selected)
             {
-                var component = (GearComponent)selected;
-                var componentMount = assembly.FindMount(component, out _);
-                if (componentMount == null) return null;
-                var relation = assembly.FindDrivingRelation(component);
-                if (component is RackComponent rack) return new RackNodeProperties(_presenter, rack, componentMount, relation);
-                if (component is HtdPulleyComponent pulley) return new PulleyNodeProperties(_presenter, pulley, componentMount, relation);
-                if (component is SprocketComponent sprocket) return new SprocketNodeProperties(_presenter, sprocket, componentMount, relation);
-                if (component is CycloidalGearComponent cycloidal) return new CycloidalNodeProperties(_presenter, cycloidal, componentMount, relation);
-                if (component is HypoidGearComponent hypoid) return new HypoidNodeProperties(_presenter, hypoid, componentMount, relation);
-                if (component is SpiralBevelGearComponent spiral) return new SpiralBevelNodeProperties(_presenter, spiral, componentMount, relation);
-                if (component is BevelGearComponent bevel) return new BevelNodeProperties(_presenter, bevel, componentMount, relation);
-                if (component is WormComponent worm) return new WormNodeProperties(_presenter, worm, componentMount, relation);
-                return new WormWheelNodeProperties(_presenter, (WormWheelComponent)component, componentMount, relation);
+                case RackComponent:
+                case BevelGearComponent:
+                case WormComponent:
+                case WormWheelComponent:
+                case HtdPulleyComponent:
+                case SprocketComponent:
+                case CycloidalGearComponent:
+                {
+                    var component = (GearComponent)selected;
+                    var componentMount = assembly.FindMount(component, out _);
+                    if (componentMount == null) return null;
+                    var relation = assembly.FindDrivingRelation(component);
+                    return component switch
+                    {
+                        RackComponent rack => new RackNodeProperties(_presenter, rack, componentMount, relation),
+                        HtdPulleyComponent pulley => new PulleyNodeProperties(_presenter, pulley, componentMount, relation),
+                        SprocketComponent sprocket => new SprocketNodeProperties(_presenter, sprocket, componentMount, relation),
+                        CycloidalGearComponent cycloidal => new CycloidalNodeProperties(_presenter, cycloidal, componentMount, relation),
+                        HypoidGearComponent hypoid => new HypoidNodeProperties(_presenter, hypoid, componentMount, relation),
+                        SpiralBevelGearComponent spiral => new SpiralBevelNodeProperties(_presenter, spiral, componentMount, relation),
+                        BevelGearComponent bevel => new BevelNodeProperties(_presenter, bevel, componentMount, relation),
+                        WormComponent worm => new WormNodeProperties(_presenter, worm, componentMount, relation),
+                        _ => new WormWheelNodeProperties(_presenter, (WormWheelComponent)component, componentMount, relation)
+                    };
+                }
+                case InvoluteGearComponent gear:
+                {
+                    var mount = assembly.FindMount(gear, out _);
+                    return mount switch
+                    {
+                        null => null,
+                        _ => new GearNodeProperties(_presenter, gear, mount, assembly.FindDrivingRelation(gear))
+                    };
+                }
+                case Shaft shaft when assembly.Shafts.Contains(shaft):
+                    return new ShaftNodeProperties(_presenter, shaft);
+                case TimingBelt belt when assembly.Belts.Contains(belt):
+                    return new BeltNodeProperties(belt);
+                case RollerChain chain when assembly.Chains.Contains(chain):
+                    return new ChainNodeProperties(chain);
+                default:
+                    return null;
             }
-
-            if (selected is InvoluteGearComponent gear)
-            {
-                var mount = assembly.FindMount(gear, out _);
-                if (mount == null) return null;
-                return new GearNodeProperties(_presenter, gear, mount, assembly.FindDrivingRelation(gear));
-            }
-
-            if (selected is Shaft shaft && assembly.Shafts.Contains(shaft))
-            {
-                return new ShaftNodeProperties(_presenter, shaft);
-            }
-
-            if (selected is TimingBelt belt && assembly.Belts.Contains(belt))
-            {
-                return new BeltNodeProperties(belt);
-            }
-
-            if (selected is RollerChain chain && assembly.Chains.Contains(chain))
-            {
-                return new ChainNodeProperties(chain);
-            }
-
-            return null;
         }
     }
 }

@@ -183,6 +183,7 @@
     <Compile Include="Gui\Presenters\GearNodeProperties.cs" />
     <Compile Include="Gui\Presenters\ComponentNodePropertiesBase.cs" />
     <Compile Include="Gui\Presenters\NumericInputLimits.cs" />
+    <Compile Include="Gui\Presenters\NumericLimits.cs" />
     <Compile Include="Gui\Presenters\RackNodeProperties.cs" />
     <Compile Include="Gui\Presenters\PulleyNodeProperties.cs" />
     <Compile Include="Gui\Presenters\CycloidalNodeProperties.cs" />
@@ -201,14 +202,24 @@
     <Compile Include="Gui\Presenters\TrainTreeNode.cs" />
     <Compile Include="Gui\Presenters\NodePropertiesFactory.cs" />
     <Compile Include="Gui\Presenters\PlanetaryReportBuilder.cs" />
-    <Compile Include="Gui\Presenters\PropertyLayout.cs" />
+    <Compile Include="Gui\Presenters\PropertySortMode.cs" />
+    <Compile Include="Gui\Presenters\PropertyLayoutEntry.cs" />
+    <Compile Include="Gui\Presenters\PropertyNote.cs" />
+    <Compile Include="Gui\Presenters\TypePropertyLayout.cs" />
+    <Compile Include="Gui\Presenters\PropertyLayoutSettings.cs" />
+    <Compile Include="Gui\Presenters\PropertyListItem.cs" />
+    <Compile Include="Gui\Presenters\PropertyLayoutResolver.cs" />
+    <Compile Include="Gui\Presenters\PropertyLayoutStore.cs" />
+    <Compile Include="Gui\Presenters\FilteredProperties.cs" />
     <Compile Include="Gui\Views\MarkdownTopicRenderer.cs" />
+    <Compile Include="Gui\Views\MarkdownTopic.cs" />
     <Compile Include="Gui\Views\PropertyLayoutDialog.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Gui\Views\IGearTrainView.cs" />
     <Compile Include="Gui\Views\NumericUpDownEditor.cs" />
     <Compile Include="Gui\Views\ExportChoiceDialog.cs" />
+    <Compile Include="Gui\Views\ExportChoice.cs" />
     <Compile Include="Gui\Views\HtmlDocumentForm.cs">
       <SubType>Form</SubType>
     </Compile>
