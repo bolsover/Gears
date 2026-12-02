@@ -155,7 +155,6 @@
   <ItemGroup>
     <Compile Include="ConsoleIO.cs" />
     <Compile Include="NCalcLatexRendererTests.cs" />
-    <Compile Include="NCalcTests.cs" />
     <Compile Include="NewtonRaphsonTest.cs" />
     <Compile Include="TestGearAssembly.cs" />
     <Compile Include="TestRootFillet.cs" />
@@ -167,7 +166,6 @@
     <Compile Include="TestGearScene2D.cs" />
     <Compile Include="TestBevelGearTypes.cs" />
     <Compile Include="TestReferenceRenderer.cs" />
-    <Compile Include="TestRootFillet.cs" />
     <Compile Include="TestSpiralToothTrace.cs" />
     <Compile Include="TestSpiralBlankMesh.cs" />
     <Compile Include="TestSpiralBevelGears.cs" />
@@ -203,7 +201,6 @@
     <Compile Include="TestCycloidalGear.cs" />
     <Compile Include="TestHelixMeshAdapter.cs" />
     <Compile Include="TestGearParameterCalculator.cs" />
-    <Compile Include="TestReferenceRenderer.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="TestVariableIds.cs" />
   </ItemGroup>

@@ -262,10 +262,10 @@ namespace UnitTests
             gear.HubLength = 6.0;
 
             var mesh = gear.BuildGeometry().Mesh;
-            var apexZ = gear.ApexAxialPosition;
-            var delta = gear.PitchConeAngleRad;
+            // var apexZ = gear.ApexAxialPosition;
+            // var delta = gear.PitchConeAngleRad;
             double Radial(Bolsover.Gears.Model.GearPoint3D v) => Math.Sqrt(v.X * v.X + v.Y * v.Y);
-            double Along(Bolsover.Gears.Model.GearPoint3D v) => Radial(v) * Math.Sin(delta) + (apexZ - v.Z) * Math.Cos(delta);
+            // double Along(Bolsover.Gears.Model.GearPoint3D v) => Radial(v) * Math.Sin(delta) + (apexZ - v.Z) * Math.Cos(delta);
 
             var bore = mesh.Vertices.Where(v => Math.Abs(Radial(v) - 4.0) < 1e-6).ToList();
             Assert.IsNotEmpty(bore, "The bore has a wall of radius 4.");

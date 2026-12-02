@@ -60,7 +60,7 @@ namespace Bolsover.Gears.Gui
         public int PartCount => _parts.Count;
 
         /// <summary>Pixels per millimetre.</summary>
-        public double Scale => _scale;
+        public new double Scale => _scale;
 
         public bool ShowPitchCircles
         {
