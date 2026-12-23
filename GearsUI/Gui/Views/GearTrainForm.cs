@@ -42,6 +42,7 @@ namespace Bolsover.Gears.Gui.Views
         private readonly Label _imperialGearTitle = CreateTitleLabel();
         private readonly Label _imperialMeshTitle = CreateTitleLabel();
         private readonly ParameterTableFiller _tableFiller = new ParameterTableFiller();
+
         private readonly TextBox _summary = new TextBox
         {
             Dock = DockStyle.Fill,
@@ -57,10 +58,29 @@ namespace Bolsover.Gears.Gui.Views
         private readonly NumericUpDown _numAngle = new NumericUpDown { Minimum = -360, Maximum = 360, DecimalPlaces = 3, Increment = 0.1m, Value = 0, Width = 70 };
         private readonly ToolStripMenuItem _btnWireframe = new ToolStripMenuItem("Wireframe") { CheckOnClick = true };
         private readonly ToolStripMenuItem _btnShafts = new ToolStripMenuItem("Shafts") { CheckOnClick = true, Checked = true };
-        private readonly ToolStripMenuItem _btnPitchCircles = new ToolStripMenuItem("Pitch circles") { CheckOnClick = true, Checked = true, ToolTipText = "2D view: show the pitch circle of each spur and helical gear." };
-        private readonly ToolStripMenuItem _btnLabels = new ToolStripMenuItem("Labels") { CheckOnClick = true, Checked = true, ToolTipText = "2D view: show the name of each gear." };
+
+        private readonly ToolStripMenuItem _btnPitchCircles = new ToolStripMenuItem("Pitch circles")
+            { CheckOnClick = true, Checked = true, ToolTipText = "2D view: show the pitch circle of each spur and helical gear." };
+
+        private readonly ToolStripMenuItem _btnLabels = new ToolStripMenuItem("Labels")
+            { CheckOnClick = true, Checked = true, ToolTipText = "2D view: show the name of each gear." };
+
         private readonly ToolStripMenuItem _btnAnimate = new ToolStripMenuItem("Animate") { CheckOnClick = true };
-        private readonly ToolStripMenuItem _btnExportSelected = new ToolStripMenuItem("Export &selected to Alibre…")         {             Enabled = false,             ToolTipText = "Create the selected parts in Alibre Design. One selected part (an involute gear, rack, worm, worm wheel, bevel gear, cycloidal gear, timing pulley, timing belt, shaft or planetary carrier) is exported directly as a new Alibre part. With several parts selected you choose between separate new parts and one new assembly that holds only the selected gears, shafts, carriers and belts at their train positions. Click parts in the 3D or 2D view to select several. Available when the editor runs inside Alibre Design."         };         private readonly ToolStripMenuItem _btnExportAll = new ToolStripMenuItem("Export &all to Alibre…")         {             Enabled = false,             ToolTipText = "Create a new Alibre assembly from the whole gear train: every gear, every shaft (a shaft that only carries a rack is skipped), every planetary carrier and every timing belt. Each one is built as a new part and placed at its train position. The assembly needs at least two parts. Available when the editor runs inside Alibre Design."         };
+
+        private readonly ToolStripMenuItem _btnExportSelected = new ToolStripMenuItem("Export &selected to Alibre…")
+        {
+            Enabled = false,
+            ToolTipText =
+                "Create the selected parts in Alibre Design. One selected part (an involute gear, rack, worm, worm wheel, bevel gear, cycloidal gear, timing pulley, timing belt, shaft or planetary carrier) is exported directly as a new Alibre part. With several parts selected you choose between separate new parts and one new assembly that holds only the selected gears, shafts, carriers and belts at their train positions. Click parts in the 3D or 2D view to select several. Available when the editor runs inside Alibre Design."
+        };
+
+        private readonly ToolStripMenuItem _btnExportAll = new ToolStripMenuItem("Export &all to Alibre…")
+        {
+            Enabled = false,
+            ToolTipText =
+                "Create a new Alibre assembly from the whole gear train: every gear, every shaft (a shaft that only carries a rack is skipped), every planetary carrier and every timing belt. Each one is built as a new part and placed at its train position. The assembly needs at least two parts. Available when the editor runs inside Alibre Design."
+        };
+
         private readonly NumericUpDown _numAnimSpeed = new NumericUpDown { Minimum = -600, Maximum = 600, DecimalPlaces = 3, Increment = 0.1m, Value = 30, Width = 70 };
         private readonly Timer _animationTimer = new Timer { Interval = 60 };
 
@@ -74,6 +94,9 @@ namespace Bolsover.Gears.Gui.Views
         private readonly AlibreExportController _alibreExport;
         private PropertyLayoutSettings _layout = PropertyLayoutStore.Load(PropertyLayoutStore.DefaultPath);
         private object _gridSource;
+        private TabControl _reportTabs;
+        private TabPage _gearParametersTab;
+        private GearComponent _lastParameterGear;
         private ToolStripMenuItem[] _sortItems;
 
         /// <summary>
@@ -95,12 +118,11 @@ namespace Bolsover.Gears.Gui.Views
 
         public GearTrainForm()
         {
-            Text = "Gears";
+            Text = "Gears " + typeof(GearTrainForm).Assembly.GetName().Version;
             Size = new Size(1400, 860);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9f);
             LoadApplicationIcon();
-
             _host.Child = _viewport;
             _presenter = new GearTrainPresenter(this);
             _alibreExport = new AlibreExportController(this, _presenter, () => _alibreExporter, () => _selectedItems, ShowMessage);
@@ -129,6 +151,25 @@ namespace Bolsover.Gears.Gui.Views
 
         private static DataGridView CreateGrid()
         {
+            var grid = CreateGridCore();
+            var headerFont = new Font("Segoe UI", 9f, FontStyle.Bold);
+            Action applyBold = () =>
+            {
+                grid.ColumnHeadersDefaultCellStyle.Font = headerFont;
+                foreach (DataGridViewColumn column in grid.Columns)
+                {
+                    column.HeaderCell.Style.Font = headerFont;
+                }
+            };
+            grid.ColumnAdded += (s, e) => e.Column.HeaderCell.Style.Font = headerFont;
+            grid.DataBindingComplete += (s, e) => applyBold();
+            grid.HandleCreated += (s, e) => applyBold();
+            applyBold();
+            return grid;
+        }
+
+        private static DataGridView CreateGridCore()
+        {
             return new DataGridView
             {
                 Dock = DockStyle.Fill,
@@ -136,6 +177,20 @@ namespace Bolsover.Gears.Gui.Views
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
                 RowHeadersVisible = false,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                ColumnHeadersHeight = 36,
+                EnableHeadersVisualStyles = false,
+                ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single,
+                ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+                {
+                    WrapMode = DataGridViewTriState.True,
+                    Alignment = DataGridViewContentAlignment.MiddleLeft,
+                    Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                    BackColor = SystemColors.Control,
+                    ForeColor = SystemColors.ControlText,
+                    SelectionBackColor = SystemColors.Control,
+                    SelectionForeColor = SystemColors.ControlText
+                },
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells,
                 BackgroundColor = SystemColors.Window
             };
@@ -157,6 +212,7 @@ namespace Bolsover.Gears.Gui.Views
         {
             var grid = CreateGrid();
             grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colName", HeaderText = "Parameter" });
             grid.Columns.Add(new DataGridViewImageColumn { Name = "colSymbol", HeaderText = "Symbol", ImageLayout = DataGridViewImageCellLayout.Normal });
             grid.Columns.Add(new DataGridViewImageColumn { Name = "colFormula", HeaderText = "Formula", ImageLayout = DataGridViewImageCellLayout.Normal });
@@ -179,6 +235,7 @@ namespace Bolsover.Gears.Gui.Views
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colImperialUnit", HeaderText = "Imperial unit" });
             grid.Columns["colMetric"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["colImperial"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            
             return grid;
         }
 
@@ -209,7 +266,8 @@ namespace Bolsover.Gears.Gui.Views
 
             var menuHelp = CreateHelpMenu();
 
-            menu.Items.AddRange(new ToolStripItem[] { ddFile, menuSpur, menuBevel, menuWorm, menuPlanetary, menuPulley, menuSprocket, menuCycloidal, menuView, menuSimulation, menuHelp });
+            menu.Items.AddRange(new ToolStripItem[]
+                { ddFile, menuSpur, menuBevel, menuWorm, menuPlanetary, menuPulley, menuSprocket, menuCycloidal, menuView, menuSimulation, menuHelp });
             MainMenuStrip = menu;
 
             var statusBar = new StatusStrip();
@@ -276,7 +334,8 @@ namespace Bolsover.Gears.Gui.Views
                 new ToolStripMenuItem("Add rac&k for the selected pinion", null, (s, e) => RunCommand(() => AddMateToSelectedGear(MeshType.Rack))),
                 new ToolStripMenuItem("Add helical gear on crosse&d shafts for the selected gear", null, (s, e) => RunCommand(() => AddMateToSelectedGear(MeshType.CrossedHelical)))
                 {
-                    ToolTipText = "Add a helical gear whose shaft is not parallel to the shaft of the selected helical gear. It gets the same hand and the helix angle that puts the shafts at 90 degrees; change the helix angles and the shaft angle in the properties."
+                    ToolTipText =
+                        "Add a helical gear whose shaft is not parallel to the shaft of the selected helical gear. It gets the same hand and the helix angle that puts the shafts at 90 degrees; change the helix angles and the shaft angle in the properties."
                 },
                 new ToolStripSeparator(),
                 new ToolStripMenuItem("Fit &profile shift", null, (s, e) => RunCommand(FitProfileShiftOfSelectedGear))
@@ -304,11 +363,13 @@ namespace Bolsover.Gears.Gui.Views
                 new ToolStripSeparator(),
                 new ToolStripMenuItem("Add &meshed bevel gear", null, (s, e) => RunCommand(() => AddMateToSelectedGear(MeshType.Bevel)))
                 {
-                    ToolTipText = "Add the mate of the selected straight, spiral or zerol bevel gear. The mate of a spiral or zerol gear has the opposite hand and the same spiral angle and cutter radius."
+                    ToolTipText =
+                        "Add the mate of the selected straight, spiral or zerol bevel gear. The mate of a spiral or zerol gear has the opposite hand and the same spiral angle and cutter radius."
                 },
                 new ToolStripMenuItem("Add hypoid gear or &pinion", null, (s, e) => RunCommand(() => AddMateToSelectedGear(MeshType.Hypoid)))
                 {
-                    ToolTipText = "Add the gear for a hypoid pinion, or the pinion for a hypoid gear, on a shaft offset from the selected one. Change the offset in the properties; its sign sets the hands."
+                    ToolTipText =
+                        "Add the gear for a hypoid pinion, or the pinion for a hypoid gear, on a shaft offset from the selected one. Change the offset in the properties; its sign sets the hands."
                 },
                 new ToolStripSeparator(),
                 createRemoveItem()
@@ -411,7 +472,8 @@ namespace Bolsover.Gears.Gui.Views
                 ddSprocketStart, ddSprocketAdd, new ToolStripSeparator(),
                 new ToolStripMenuItem("Add &chained sprocket to selected sprocket", null, (s, e) => RunCommand(AddChainedSprocketToSelectedSprocket))
                 {
-                    ToolTipText = "Adds a second sprocket of the same chain on a new shaft, joined to the selected sprocket by a roller chain. Select the chain to set the centre distance."
+                    ToolTipText =
+                        "Adds a second sprocket of the same chain on a new shaft, joined to the selected sprocket by a roller chain. Select the chain to set the centre distance."
                 },
                 new ToolStripMenuItem("&Remove selected chain", null, (s, e) => RunCommand(RemoveSelectedChain)),
                 new ToolStripSeparator(),
@@ -428,16 +490,19 @@ namespace Bolsover.Gears.Gui.Views
             {
                 new ToolStripMenuItem("&New cycloidal pair (wheel and pinion)", null, (s, e) => RunCommand(() => _presenter.NewCycloidalPair()))
                 {
-                    ToolTipText = "Start a new train with a cycloidal wheel and the pinion that meshes with it. Cycloidal gears are always designed as a pair, so both are drawn together in the 2D and 3D views."
+                    ToolTipText =
+                        "Start a new train with a cycloidal wheel and the pinion that meshes with it. Cycloidal gears are always designed as a pair, so both are drawn together in the 2D and 3D views."
                 },
                 new ToolStripSeparator(),
                 new ToolStripMenuItem("Add &meshed cycloidal gear to selected gear", null, (s, e) => RunCommand(AddCycloidalMateToSelectedGear))
                 {
-                    ToolTipText = "Add a gear that meshes with the selected cycloidal gear on a new shaft: a pinion for a wheel, a wheel for a pinion. Use it repeatedly to add further gears to the train."
+                    ToolTipText =
+                        "Add a gear that meshes with the selected cycloidal gear on a new shaft: a pinion for a wheel, a wheel for a pinion. Use it repeatedly to add further gears to the train."
                 },
                 new ToolStripMenuItem("Add cycloidal gear to &shaft", null, (s, e) => RunCommand(AddCycloidalGearToSelectedShaft))
                 {
-                    ToolTipText = "Add a compound cycloidal gear next to the gears of the selected shaft (or the shaft of the selected gear): the opposite kind to the last cycloidal gear on the shaft."
+                    ToolTipText =
+                        "Add a compound cycloidal gear next to the gears of the selected shaft (or the shaft of the selected gear): the opposite kind to the last cycloidal gear on the shaft."
                 },
                 new ToolStripMenuItem("&Remove selected", null, (s, e) => RunCommand(_presenter.RemoveSelected))
             });
@@ -509,11 +574,13 @@ namespace Bolsover.Gears.Gui.Views
         private TabControl CreateReportTabs()
         {
             var tabs = new TabControl { Dock = DockStyle.Fill };
+            _reportTabs = tabs;
             AddTab(tabs, "Summary", _summary);
             AddTab(tabs, "Gears", _gearsGrid);
             AddTab(tabs, "Shafts", _shaftsGrid);
             AddTab(tabs, "Stages", _stagesGrid);
             AddTab(tabs, "Gear parameters", CreateParameterPanel(_gearParamsTitle, _gearParamsGrid));
+            _gearParametersTab = tabs.TabPages[tabs.TabPages.Count - 1];
             AddTab(tabs, "Mesh parameters", CreateParameterPanel(_meshParamsTitle, _meshParamsGrid));
             AddTab(tabs, "Imperial reference", CreateImperialPanel());
 
@@ -1079,11 +1146,18 @@ namespace Bolsover.Gears.Gui.Views
         private void ShowParameters()
         {
             var gear = _selected as GearComponent;
+            if (gear != null && !ReferenceEquals(gear, _lastParameterGear) && _reportTabs != null && _gearParametersTab != null)
+            {
+                _reportTabs.SelectedTab = _gearParametersTab;
+            }
+
+            _lastParameterGear = gear;
             if (gear == null)
             {
                 _tableFiller.FillParameterTable(_gearParamsGrid, _gearParamsTitle, GearParameterTable.Empty, "Select a gear to see its parameters, symbols and formulae.");
                 _tableFiller.FillParameterTable(_meshParamsGrid, _meshParamsTitle, GearParameterTable.Empty, "Select a gear to see the parameters of its mesh.");
-                ParameterTableFiller.FillImperialTable(_imperialGearGrid, _imperialGearTitle, ImperialTable.Empty, "Select a gear to see its module as diametral pitch and circular pitch, and its lengths in inches.");
+                ParameterTableFiller.FillImperialTable(_imperialGearGrid, _imperialGearTitle, ImperialTable.Empty,
+                    "Select a gear to see its module as diametral pitch and circular pitch, and its lengths in inches.");
                 ParameterTableFiller.FillImperialTable(_imperialMeshGrid, _imperialMeshTitle, ImperialTable.Empty, "Select a gear to see the lengths of its mesh in inches.");
                 return;
             }
