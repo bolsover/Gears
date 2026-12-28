@@ -17,7 +17,7 @@ namespace Bolsover.Gears.Gui.Views
         /// <summary>
         /// Fills an imperial reference table. The design stays metric; the inch values, diametral pitch and circular pitch are for reference.
         /// </summary>
-        internal static void FillImperialTable(DataGridView grid, Label title, ImperialTable table, string emptyText)
+        internal void FillImperialTable(DataGridView grid, Label title, ImperialTable table, string emptyText)
         {
             grid.SuspendLayout();
             try
@@ -26,14 +26,15 @@ namespace Bolsover.Gears.Gui.Views
                 title.Text = table.Rows.Count > 0 ? table.Title + " - imperial reference (metric values remain the design values)" : emptyText;
                 foreach (var row in table.Rows)
                 {
-                    grid.Rows.Add(
+                    var index = grid.Rows.Add(
                         row.Name,
-                        row.Symbol,
+                        GetLatexImage(row.Symbol),
                         row.Formula,
                         row.MetricValue.ToString("0.#######", CultureInfo.InvariantCulture),
                         row.MetricUnit,
                         row.ImperialValue.ToString("0.#######", CultureInfo.InvariantCulture),
                         row.ImperialUnit);
+                    grid.Rows[index].Cells["colSymbol"].ToolTipText = row.Symbol;
                 }
             }
             finally

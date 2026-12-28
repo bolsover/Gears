@@ -227,7 +227,7 @@ namespace Bolsover.Gears.Gui.Views
         {
             var grid = CreateGrid();
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colName", HeaderText = "Parameter" });
-            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colSymbol", HeaderText = "Symbol" });
+            grid.Columns.Add(new DataGridViewImageColumn { Name = "colSymbol", HeaderText = "Symbol", ImageLayout = DataGridViewImageCellLayout.Normal });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colFormula", HeaderText = "Conversion" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colMetric", HeaderText = "Metric value" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colMetricUnit", HeaderText = "Metric unit" });
@@ -1156,9 +1156,9 @@ namespace Bolsover.Gears.Gui.Views
             {
                 _tableFiller.FillParameterTable(_gearParamsGrid, _gearParamsTitle, GearParameterTable.Empty, "Select a gear to see its parameters, symbols and formulae.");
                 _tableFiller.FillParameterTable(_meshParamsGrid, _meshParamsTitle, GearParameterTable.Empty, "Select a gear to see the parameters of its mesh.");
-                ParameterTableFiller.FillImperialTable(_imperialGearGrid, _imperialGearTitle, ImperialTable.Empty,
+                _tableFiller.FillImperialTable(_imperialGearGrid, _imperialGearTitle, ImperialTable.Empty,
                     "Select a gear to see its module as diametral pitch and circular pitch, and its lengths in inches.");
-                ParameterTableFiller.FillImperialTable(_imperialMeshGrid, _imperialMeshTitle, ImperialTable.Empty, "Select a gear to see the lengths of its mesh in inches.");
+                _tableFiller.FillImperialTable(_imperialMeshGrid, _imperialMeshTitle, ImperialTable.Empty, "Select a gear to see the lengths of its mesh in inches.");
                 return;
             }
 
@@ -1191,8 +1191,8 @@ namespace Bolsover.Gears.Gui.Views
                 _imperialGearTitle.Text = ex.Message;
             }
 
-            ParameterTableFiller.FillImperialTable(_imperialGearGrid, _imperialGearTitle, imperialGear, _imperialGearTitle.Text);
-            ParameterTableFiller.FillImperialTable(_imperialMeshGrid, _imperialMeshTitle, ImperialReference.ForMesh(relation),
+            _tableFiller.FillImperialTable(_imperialGearGrid, _imperialGearTitle, imperialGear, _imperialGearTitle.Text);
+            _tableFiller.FillImperialTable(_imperialMeshGrid, _imperialMeshTitle, ImperialReference.ForMesh(relation),
                 relation == null ? $"{gear.Name} does not mesh with another gear." : "This mesh has no involute pair parameters.");
         }
 
