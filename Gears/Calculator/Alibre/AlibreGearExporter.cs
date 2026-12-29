@@ -466,7 +466,8 @@ namespace Bolsover.Gears.Calculator.Alibre
         /// extruded mid-plane (half the width to each side of the plane), a circular pattern of that cell about the Z axis, and, for a pulley
         /// with flanges, a revolve of the flange on the positive side (sketched on the plane that holds the Z axis) about the Z axis and a
         /// mirror of that flange across the XY plane for the other one. The body runs from z = -width / 2 to z = width / 2, so the sketch
-        /// plane is the mid-plane; the bore and hub are not part of the export.
+        /// plane is the mid-plane; the hub is not part of the export. A pulley with a bore diameter, or mounted on a shaft, gets a circular
+        /// cut of that diameter through the whole body (see <see cref="ShaftBorePlan"/>).
         /// </summary>
         public IADPartSession Export(TimingPulleyComponent pulley)
         {
@@ -526,6 +527,9 @@ namespace Bolsover.Gears.Calculator.Alibre
                     stage = "mirroring flange 1 across the " + SketchPlaneName;
                     AddMirror(session, flange, plane, FlangeFeatureName + "2", "Flange 2");
                 }
+
+                stage = "cutting the shaft bore";
+                AddShaftBore(session, plane, ShaftBorePlan.For(pulley));
 
                 stage = "regenerating the part";
                 session.RegenerateAll();
@@ -831,6 +835,9 @@ namespace Bolsover.Gears.Calculator.Alibre
                 stage = "patterning the tooth";
                 session.Features.AddCircularFeaturePattern(targets, plan.Teeth, plan.PatternAngle, null, axis, false, PatternGeometry, PatternFeatureName);
 
+                stage = "cutting the shaft bore";
+                AddShaftBore(session, plane, plan.IsInternal ? null : ShaftBorePlan.For(gear));
+
                 stage = "regenerating the part";
                 session.RegenerateAll();
                 return session;
@@ -849,6 +856,30 @@ namespace Bolsover.Gears.Calculator.Alibre
         internal IADMirrorFeature AddHerringboneMirror(IADPartSession session, IADPartFeature tooth, IADDesignPlane mirrorPlane)
         {
             return AddMirror(session, tooth, mirrorPlane, MirrorFeatureName, "The mirror of the helical tooth");
+        }
+
+        /// <summary>
+        /// Cuts the shaft bore: one circle of the bore diameter, centred on the axis, in a sketch on the XY plane, cut through the whole body
+        /// mid-plane. Does nothing when there is no bore plan (no shaft, or a bore that would reach the teeth).
+        /// </summary>
+        private static void AddShaftBore(IADPartSession session, IADDesignPlane plane, ShaftBorePlan bore)
+        {
+            if (bore == null) return;
+
+            var boreSketch = session.Sketches.AddSketch(null, plane, BoreSketchName);
+            boreSketch.BeginChange();
+            try
+            {
+                boreSketch.Figures.AddCircle(0.0, 0.0, bore.Radius);
+            }
+            finally
+            {
+                boreSketch.EndChange();
+            }
+
+            var cut = session.Features.AddExtrudedCutout(boreSketch, bore.Depth, ADPartFeatureEndCondition.AD_MID_PLANE, null, null, 0.0,
+                ADDirectionType.AD_ALONG_NORMAL, null, null, false, 0.0, false, BoreFeatureName, "", "");
+            CheckFeature(cut, "The shaft bore");
         }
 
         /// <summary>Mirrors one feature across a plane (<c>IADPartFeatures.AddMirrorFeaturePattern</c>) and checks the result.</summary>
