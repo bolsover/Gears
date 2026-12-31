@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bolsover.Gears.Calculator.Assemblies;
+using Bolsover.Gears.Model.Analysis;
 
 namespace Bolsover.Gears.Model.Assemblies
 {
@@ -24,6 +25,7 @@ namespace Bolsover.Gears.Model.Assemblies
         private readonly List<GearMeshRelation> _relations = new List<GearMeshRelation>();
         private readonly List<TimingBelt> _belts = new List<TimingBelt>();
         private readonly List<RollerChain> _chains = new List<RollerChain>();
+        private readonly List<GearMaterial> _customMaterials = new List<GearMaterial>();
 
         public IReadOnlyList<Shaft> Shafts => _shafts;
         public IReadOnlyList<GearMeshRelation> Relations => _relations;
@@ -33,6 +35,12 @@ namespace Bolsover.Gears.Model.Assemblies
 
         /// <summary>The roller chains that connect sprockets of different shafts.</summary>
         public IReadOnlyList<RollerChain> Chains => _chains;
+
+        /// <summary>Power and strength inputs for the train; null until a design case is defined.</summary>
+        public DesignCase DesignCase { get; set; }
+
+        /// <summary>Custom materials defined for this train and saved with it.</summary>
+        public List<GearMaterial> CustomMaterials => _customMaterials;
 
         /// <summary>All gears mounted on the assembly's shafts.</summary>
         public IEnumerable<GearComponent> Components => _shafts.SelectMany(s => s.Mounts.Select(m => m.Component));
@@ -148,7 +156,7 @@ namespace Bolsover.Gears.Model.Assemblies
             }
 
             if (_belts.Any(b => ReferenceEquals(b.Driven, belt.Driven)) || _chains.Any(c => ReferenceEquals(c.Driven, belt.Driven))
-                || _relations.Any(r => ReferenceEquals(r.Driven, belt.Driven)))
+                                                                        || _relations.Any(r => ReferenceEquals(r.Driven, belt.Driven)))
             {
                 throw new InvalidOperationException($"Pulley '{belt.Driven.Id}' is already driven by another belt or gear.");
             }
@@ -201,7 +209,7 @@ namespace Bolsover.Gears.Model.Assemblies
             }
 
             if (_chains.Any(c => ReferenceEquals(c.Driven, chain.Driven)) || _belts.Any(b => ReferenceEquals(b.Driven, chain.Driven))
-                || _relations.Any(r => ReferenceEquals(r.Driven, chain.Driven)))
+                                                                          || _relations.Any(r => ReferenceEquals(r.Driven, chain.Driven)))
             {
                 throw new InvalidOperationException($"Sprocket '{chain.Driven.Id}' is already driven by another chain, belt or gear.");
             }
@@ -317,6 +325,7 @@ namespace Bolsover.Gears.Model.Assemblies
                     i--;
                     progressed = true;
                 }
+
                 for (var i = 0; i < pendingBelts.Count; i++)
                 {
                     if (!SolveBelt(pendingBelts[i], placed)) continue;
@@ -324,6 +333,7 @@ namespace Bolsover.Gears.Model.Assemblies
                     i--;
                     progressed = true;
                 }
+
                 for (var i = 0; i < pending.Count; i++)
                 {
                     var relation = pending[i];
@@ -489,6 +499,7 @@ namespace Bolsover.Gears.Model.Assemblies
             {
                 solved = solver.Solve(relation.Driver, relation.Driven, driverMount.PhaseRad - theta);
             }
+
             if (solved.DrivenFrame != null)
             {
                 SolveFramed(relation, solved, theta, driverMount, driverShaft, drivenMount, drivenShaft, placed);

@@ -48,6 +48,15 @@ namespace Bolsover.Gears.Gui.Presenters
             set => _shaft.EndMargin = Math.Max(0.0, value);
         }
 
+        [Category("Power flow")]
+        [DisplayName("Relative output share")]
+        [Description("Relative share of the total output power assigned to this shaft; shares are normalized across the output shafts.")]
+        public double OutputShare
+        {
+            get => _shaft.OutputShare;
+            set => _shaft.OutputShare = value;
+        }
+
         [Category("Position")]
         [DisplayName("Rotation (deg)")]
         [Description("Input angle of the input shaft. For other shafts this is solved from the meshing and cannot be edited.")]

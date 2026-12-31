@@ -88,6 +88,15 @@ namespace Bolsover.Gears.Gui.Presenters
         [DisplayName("Speed ratio (driver : driven)")]
         public double Ratio => _chain.GearRatio;
 
+        [Category("Power flow")]
+        [DisplayName("Efficiency")]
+        [Description("Fraction of input power delivered by this chain drive (0 to 1); ideal by default.")]
+        public double Efficiency
+        {
+            get => _chain.Efficiency;
+            set => _chain.Efficiency = value;
+        }
+
         [Category("Calculated")]
         [DisplayName("Wrap on small sprocket (deg)")]
         public double Wrap => _chain.SmallSprocketWrapDegrees;

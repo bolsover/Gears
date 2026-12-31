@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Bolsover.Gears.Calculator.Analysis;
 using Bolsover.Gears.Calculator.Assemblies;
 using Bolsover.Gears.Gui.Views;
+using Bolsover.Gears.Model.Analysis;
 using Bolsover.Gears.Model.Assemblies;
 
 namespace Bolsover.Gears.Gui.Presenters
@@ -64,6 +66,14 @@ namespace Bolsover.Gears.Gui.Presenters
 
         /// <summary>The most recent successfully built report; null before the first refresh.</summary>
         public GearTrainReport Report { get; private set; }
+
+        /// <summary>The most recent power-flow report, or null until a design case is enabled.</summary>
+        public PowerFlowReport Analysis { get; private set; }
+
+        /// <summary>The last pair strength screening results, or null when no design case is enabled.</summary>
+        public IReadOnlyList<GearPairRating> StrengthRatings { get; private set; }
+
+        public double InputSpeedRpm => _view.InputSpeedRpm;
 
         public ISet<GearComponent> HiddenGears => _hidden;
 
@@ -374,8 +384,46 @@ namespace Bolsover.Gears.Gui.Presenters
             _shaftCounter = MaxSuffix(assembly.Shafts.Select(s => s.Id));
             _beltCounter = MaxSuffix(assembly.Belts.Select(b => b.Id));
             _chainCounter = MaxSuffix(assembly.Chains.Select(c => c.Id));
+            _view.ShowInputSpeed(assembly.DesignCase?.InputSpeedRpm ?? 1000.0);
             Selected = assembly.Components.FirstOrDefault();
             Refresh();
+        }
+
+        /// <summary>Creates a default design case when the user starts entering its properties.</summary>
+        public DesignCase EnsureDesignCase()
+        {
+            if (Assembly.DesignCase == null)
+            {
+                Assembly.DesignCase = new DesignCase { InputSpeedRpm = _view.InputSpeedRpm };
+            }
+
+            return Assembly.DesignCase;
+        }
+
+        /// <summary>Enables or clears the design case and its analysis results.</summary>
+        public void SetDesignCaseEnabled(bool enabled)
+        {
+            if (enabled)
+            {
+                EnsureDesignCase();
+            }
+            else
+            {
+                Assembly.DesignCase = null;
+                Analysis = null;
+            }
+        }
+
+        /// <summary>Updates the saved input speed and the toolbar control together.</summary>
+        public void SetDesignCaseInputSpeed(double inputSpeedRpm)
+        {
+            if (double.IsNaN(inputSpeedRpm) || double.IsInfinity(inputSpeedRpm) || Math.Abs(inputSpeedRpm) > 100000.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(inputSpeedRpm), "Input speed must be finite and within the supported control range.");
+            }
+
+            EnsureDesignCase().InputSpeedRpm = inputSpeedRpm;
+            _view.ShowInputSpeed(inputSpeedRpm);
         }
 
         /// <summary>Saves the train as JSON. Problems are shown as a message; returns false when saving failed.</summary>
@@ -955,7 +1003,7 @@ namespace Bolsover.Gears.Gui.Presenters
             PublishSelection();
         }
 
-        private static bool IsSelectable(object tag) => tag is Shaft || tag is GearComponent || tag is TimingBelt || tag is RollerChain;
+        private static bool IsSelectable(object tag) => tag is GearAssembly || tag is Shaft || tag is GearComponent || tag is TimingBelt || tag is RollerChain;
 
         private void PublishSelection()
         {
@@ -972,6 +1020,7 @@ namespace Bolsover.Gears.Gui.Presenters
 
         private bool IsInAssembly(object item)
         {
+            if (ReferenceEquals(item, Assembly)) return true;
             if (item is Shaft shaft) return Assembly.Shafts.Contains(shaft);
             if (item is TimingBelt belt) return Assembly.Belts.Contains(belt);
             if (item is RollerChain chain) return Assembly.Chains.Contains(chain);
@@ -1055,6 +1104,8 @@ namespace Bolsover.Gears.Gui.Presenters
         public void Refresh()
         {
             string error = null;
+            string analysisWarning = null;
+            if (Assembly.DesignCase != null) Assembly.DesignCase.InputSpeedRpm = _view.InputSpeedRpm;
             if (Planetary != null) error = RebuildPlanetary();
 
             if (error != null)
@@ -1071,6 +1122,42 @@ namespace Bolsover.Gears.Gui.Presenters
                         : GearTrainAnalyzer.Analyze(Assembly, null, _view.InputSpeedRpm);
                     Scene = scene;
                     Report = report;
+                    Analysis = null;
+                    StrengthRatings = null;
+                    if (Assembly.DesignCase != null && Planetary == null)
+                    {
+                        try
+                        {
+                            Analysis = PowerFlowAnalyzer.Analyze(Assembly, Assembly.DesignCase);
+                        }
+                        catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NotSupportedException)
+                        {
+                            analysisWarning = "Power flow could not be calculated: " + ex.Message;
+                        }
+
+                        var ratings = new List<GearPairRating>();
+                        foreach (var relation in Assembly.Relations)
+                        {
+                            try
+                            {
+                                ratings.Add(Iso6336Calculator.Rate(new GearPairRatingInput(Assembly, relation, Analysis, Assembly.DesignCase)));
+                            }
+                            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException))
+                            {
+                                analysisWarning = "Strength screening failed for " + relation.Driver.Name + " / " + relation.Driven.Name + ": " + ex.Message;
+                                ratings.Add(new GearPairRating(
+                                    relation.Driver.Name + " / " + relation.Driven.Name,
+                                    relation.Driver.Id,
+                                    relation.Driven.Id,
+                                    GearPairRatingStatus.NotRated,
+                                    "The screening calculation failed: " + ex.Message,
+                                    null, null, null, null, null, null, null, null, null,
+                                    Array.Empty<RatingFactor>()));
+                            }
+                        }
+
+                        StrengthRatings = ratings;
+                    }
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NotSupportedException)
                 {
@@ -1081,6 +1168,8 @@ namespace Bolsover.Gears.Gui.Presenters
             {
                 Scene = new AssemblyScene();
                 Report = null;
+                Analysis = null;
+                StrengthRatings = null;
             }
 
             PruneSelection();
@@ -1090,9 +1179,15 @@ namespace Bolsover.Gears.Gui.Presenters
             {
                 _view.ShowScene(Scene, _selection, _hidden);
                 _view.ShowReport(Report);
-                if (Report != null && Report.Warnings.Count > 0)
+                _view.ShowAnalysis(Analysis);
+                if (_view is IStrengthGearTrainView strengthView) strengthView.ShowStrength(StrengthRatings);
+                var warnings = new List<string>();
+                if (Report != null) warnings.AddRange(Report.Warnings);
+                if (Analysis != null) warnings.AddRange(Analysis.Warnings);
+                if (analysisWarning != null) warnings.Add(analysisWarning);
+                if (warnings.Count > 0)
                 {
-                    _view.ShowMessage("Warning: " + string.Join(" ", Report.Warnings), false);
+                    _view.ShowMessage("Warning: " + string.Join(" ", warnings), false);
                 }
                 else if (Planetary != null)
                 {

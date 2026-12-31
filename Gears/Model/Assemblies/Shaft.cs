@@ -11,6 +11,7 @@ namespace Bolsover.Gears.Model.Assemblies
     {
         private readonly List<ShaftMount> _mounts = new List<ShaftMount>();
         private Placement3D _placement;
+        private double _outputShare = 1.0;
 
         public Shaft(string id, Placement3D placement = null)
         {
@@ -35,6 +36,21 @@ namespace Bolsover.Gears.Model.Assemblies
 
         /// <summary>Extra shaft length beyond the outermost gear faces when <see cref="Length"/> is automatic (mm).</summary>
         public double EndMargin { get; set; } = 10.0;
+
+        /// <summary>Relative share of the total output power assigned to this output shaft; output shares are normalized.</summary>
+        public double OutputShare
+        {
+            get => _outputShare;
+            set
+            {
+                if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), "An output share must be a finite, non-negative number.");
+                }
+
+                _outputShare = value;
+            }
+        }
 
         /// <summary>
         /// Rotation of the whole shaft about its axis (radians). For the first shaft of an assembly this is the input angle

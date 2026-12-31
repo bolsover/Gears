@@ -9,6 +9,8 @@ namespace Bolsover.Gears.Model.Assemblies
     /// </summary>
     public sealed class GearMeshRelation
     {
+        private double _efficiency = 1.0;
+
         public GearMeshRelation(GearComponent driver, GearComponent driven, MeshType meshType)
         {
             Driver = driver ?? throw new ArgumentNullException(nameof(driver));
@@ -19,6 +21,21 @@ namespace Bolsover.Gears.Model.Assemblies
         public GearComponent Driver { get; }
         public GearComponent Driven { get; }
         public MeshType MeshType { get; }
+
+        /// <summary>Power efficiency of this mesh (0 &lt; efficiency &lt;= 1); ideal by default.</summary>
+        public double Efficiency
+        {
+            get => _efficiency;
+            set
+            {
+                if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0.0 || value > 1.0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), "A transmission efficiency must be greater than zero and at most one.");
+                }
+
+                _efficiency = value;
+            }
+        }
 
         /// <summary>
         /// Direction of the line of centres from the driver shaft to the driven shaft, in degrees, measured anticlockwise

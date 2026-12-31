@@ -14,6 +14,8 @@ namespace Bolsover.Gears.Model.Assemblies
     /// </summary>
     public sealed class TimingBelt
     {
+        private double _efficiency = 1.0;
+
         public TimingBelt(string id, TimingPulleyComponent driver, TimingPulleyComponent driven, double centreDistance)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A belt requires a non-empty identifier.", nameof(id));
@@ -68,8 +70,23 @@ namespace Bolsover.Gears.Model.Assemblies
         /// <summary>Pitch length of the belt as made (mm): <see cref="BeltTeeth"/> times the pitch.</summary>
         public double PitchLength => BeltTeeth * BeltProfile.Pitch;
 
-        /// <summary>Speed ratio driver : driven, which is the number of grooves of the driven pulley over those of the driver.</summary>
+        /// <summary>Reduction ratio (driver speed divided by driven speed): the number of grooves on the driven pulley over the driver.</summary>
         public double GearRatio => (double)Driven.Teeth / Driver.Teeth;
+
+        /// <summary>Power efficiency of this belt drive (0 &lt; efficiency &lt;= 1); ideal by default.</summary>
+        public double Efficiency
+        {
+            get => _efficiency;
+            set
+            {
+                if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0.0 || value > 1.0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), "A transmission efficiency must be greater than zero and at most one.");
+                }
+
+                _efficiency = value;
+            }
+        }
 
         /// <summary>Angle of the smaller pulley over which the belt wraps it, in degrees (a measure of how well the belt grips).</summary>
         public double SmallPulleyWrapDegrees

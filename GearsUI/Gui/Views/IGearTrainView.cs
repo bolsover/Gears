@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Bolsover.Gears.Gui.Presenters;
+using Bolsover.Gears.Model.Analysis;
 using Bolsover.Gears.Model.Assemblies;
 
 namespace Bolsover.Gears.Gui.Views
@@ -26,6 +27,12 @@ namespace Bolsover.Gears.Gui.Views
 
         /// <summary>Shows the ratio and speed report; null clears it.</summary>
         void ShowReport(GearTrainReport report);
+
+        /// <summary>Shows the calculated power flow; null clears it.</summary>
+        void ShowAnalysis(PowerFlowReport analysis);
+
+        /// <summary>Sets the input speed control when a saved design case is loaded.</summary>
+        void ShowInputSpeed(double inputSpeedRpm);
 
         /// <summary>Shows a status, warning or error message.</summary>
         void ShowMessage(string message, bool isError);

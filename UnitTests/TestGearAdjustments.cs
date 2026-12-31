@@ -392,6 +392,9 @@ namespace UnitTests
             public void ShowScene(AssemblyScene scene, IReadOnlyCollection<object> selectedItems, ISet<GearComponent> hiddenGears) { }
             public void ShowReport(GearTrainReport report) => Report = report;
 
+            public void ShowAnalysis(Bolsover.Gears.Model.Analysis.PowerFlowReport analysis) { }
+            public void ShowInputSpeed(double inputSpeedRpm) { }
+
             public void ShowMessage(string message, bool isError)
             {
                 Message = message;

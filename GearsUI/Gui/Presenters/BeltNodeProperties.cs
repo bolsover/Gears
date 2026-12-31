@@ -88,6 +88,15 @@ namespace Bolsover.Gears.Gui.Presenters
         [DisplayName("Speed ratio (driver : driven)")]
         public double Ratio => _belt.GearRatio;
 
+        [Category("Power flow")]
+        [DisplayName("Efficiency")]
+        [Description("Fraction of input power delivered by this belt drive (0 to 1); ideal by default.")]
+        public double Efficiency
+        {
+            get => _belt.Efficiency;
+            set => _belt.Efficiency = value;
+        }
+
         [Category("Calculated")]
         [DisplayName("Wrap on small pulley (deg)")]
         public double Wrap => _belt.SmallPulleyWrapDegrees;

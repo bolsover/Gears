@@ -4,13 +4,18 @@ using Bolsover.Gears.Calculator;
 
 namespace Bolsover.Gears.Model.Assemblies
 {
-
     /// <summary>
     /// Base class for any gear-like part that can be mounted on a shaft.
     /// Future gear families (rack, bevel, worm, planetary stages) derive from this class.
     /// </summary>
     public abstract class GearComponent
     {
+        public const int DefaultAccuracyGrade = 8;
+        public const int MinimumAccuracyGrade = 1;
+        public const int MaximumAccuracyGrade = 11;
+
+        private int _accuracyGrade = DefaultAccuracyGrade;
+
         protected GearComponent(string id)
         {
             if (string.IsNullOrWhiteSpace(id))
@@ -27,6 +32,16 @@ namespace Bolsover.Gears.Model.Assemblies
 
         /// <summary>Display name.</summary>
         public string Name { get; set; }
+
+        /// <summary>Material library ID; null or an unknown ID means that this gear has no rated material.</summary>
+        public string MaterialId { get; set; }
+
+        /// <summary>ISO 1328-1:2013 accuracy grade, from 1 (finest) to 11 (coarsest).</summary>
+        public int AccuracyGrade
+        {
+            get => _accuracyGrade;
+            set => _accuracyGrade = Math.Max(MinimumAccuracyGrade, Math.Min(MaximumAccuracyGrade, value));
+        }
 
         /// <summary>Normal module (mm).</summary>
         public double Module { get; set; } = 2.0;
