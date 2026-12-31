@@ -19,6 +19,9 @@
       <Name>GearsAddOn</Name>
     </ProjectReference>
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="GearsInstaller.iss" />
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.Common.targets" />
   <Target Name="BuildGearsAddOn">
     <MSBuild Projects="..\GearsAddOn\GearsAddOn.csproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=$(Platform)" />

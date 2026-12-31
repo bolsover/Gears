@@ -1,6 +1,6 @@
 ﻿<Project>
   <PropertyGroup>
-    <GearsVersion>1.3.0</GearsVersion>
+    <GearsVersion>1.4.0</GearsVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true'">
