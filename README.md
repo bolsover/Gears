@@ -43,7 +43,7 @@ visualisation, DXF and STL hand-off, not for stress calculation.
 - Windows (x64) with Visual Studio or JetBrains Rider.
 - .NET Framework 4.8.1 developer pack (`Gears`, `GearsUI`, `GearsAddOn` and `UnitTests`; C# language version 10).
 - .NET 8 SDK for `Tools\VariableClassGenerator`.
-- **Alibre Design** (add-on build 29000 or later) and its API assemblies. The projects reference
+- **Alibre Design** (add-on build 29100 or later) and its API assemblies. The projects reference
   `AlibreAddOn.dll` and `AlibreX.dll` through the relative path `..\..\..\..\AlibreLib\`, so copy those two files to a folder
   called `AlibreLib` four levels above each project folder, or edit the `HintPath` entries in the `.csproj` files.
 - NuGet packages are restored from `packages.config` (NCalc, ExtendedNumerics.BigDecimal, HelixToolkit,
@@ -58,7 +58,13 @@ nuget restore Gears.sln
 msbuild Gears.sln /p:Configuration=Debug
 ```
 
+To build the distributable installer, install Inno Setup 6 or 7 and build the solution in `Release` configuration. The build creates `GearsInstaller\bin\Release\GearsInstaller.exe`; set `/p:InnoSetupCompiler=path\to\ISCC.exe` if Inno Setup is installed outside its standard folders. The `GearsInstaller` project is intentionally not built in `Debug`.
+
+To prepare a GitHub release, update `GearsVersion` in `Directory.Build.props`, build the solution in `Release`, and attach `GearsInstaller\bin\Release\GearsInstaller.exe` to the release.
+
 Build outputs go to each project's `bin\` and `obj\` folders; do not commit them.
+
+The solution version is set once in `Directory.Build.props`. Update `GearsVersion` there when preparing a release; the assemblies, generated `addon.json`, and installer version use that value.
 
 ## Run
 
@@ -66,6 +72,10 @@ Build outputs go to each project's `bin\` and `obj\` folders; do not commit them
 - **Inside Alibre Design**: see below.
 
 ## Install the Alibre Design add-on
+
+For end users, run `GearsInstaller.exe` from the GitHub release. The installer requires .NET Framework 4.8.1 or later and administrator rights, registers the add-on for Alibre Design, and warns if the installed Alibre build is below the required build. Close Alibre Design before installing or uninstalling.
+
+For manual installation or development, use the PowerShell script:
 
 1. Build `GearsAddOn` (x64).
 2. Close Alibre Design.

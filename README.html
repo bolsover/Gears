@@ -73,7 +73,7 @@ visualisation, DXF and STL hand-off, not for stress calculation.</p>
   <li>Windows (x64) with Visual Studio or JetBrains Rider.</li>
   <li>.NET Framework 4.8.1 developer pack (<code>Gears</code>, <code>GearsUI</code>, <code>GearsAddOn</code> and <code>UnitTests</code>; C# language version 10).</li>
   <li>.NET 8 SDK for <code>Tools\VariableClassGenerator</code>.</li>
-  <li><strong>Alibre Design</strong> (add-on build 29000 or later) and its API assemblies. The projects reference
+  <li><strong>Alibre Design</strong> (add-on build 29100 or later) and its API assemblies. The projects reference
   <code>AlibreAddOn.dll</code> and <code>AlibreX.dll</code> through the relative path <code>..\..\..\..\AlibreLib\</code>, so copy those two files to a folder
   called <code>AlibreLib</code> four levels above each project folder, or edit the <code>HintPath</code> entries in the <code>.csproj</code> files.</li>
   <li>NuGet packages are restored from <code>packages.config</code> (NCalc, ExtendedNumerics.BigDecimal, HelixToolkit,
@@ -84,7 +84,10 @@ visualisation, DXF and STL hand-off, not for stress calculation.</p>
 <p>Open <code>Gears.sln</code> in Visual Studio or Rider and build the solution, or from a developer prompt:</p>
 <pre><code>nuget restore Gears.sln
 msbuild Gears.sln /p:Configuration=Debug</code></pre>
+<p>To build the distributable installer, install Inno Setup 6 or 7 and build the solution in <code>Release</code> configuration. The build creates <code>GearsInstaller\bin\Release\GearsInstaller.exe</code>; set <code>/p:InnoSetupCompiler=path\to\ISCC.exe</code> if Inno Setup is installed outside its standard folders. The <code>GearsInstaller</code> project is intentionally not built in <code>Debug</code>.</p>
+<p>To prepare a GitHub release, update <code>GearsVersion</code> in <code>Directory.Build.props</code>, build the solution in <code>Release</code>, and attach <code>GearsInstaller\bin\Release\GearsInstaller.exe</code> to the release.</p>
 <p>Build outputs go to each project's <code>bin\</code> and <code>obj\</code> folders; do not commit them.</p>
+<p>The solution version is set once in <code>Directory.Build.props</code>. Update <code>GearsVersion</code> there when preparing a release; the assemblies, generated <code>addon.json</code>, and installer version use that value.</p>
 
 <h2>Run</h2>
 <ul>
@@ -93,6 +96,8 @@ msbuild Gears.sln /p:Configuration=Debug</code></pre>
 </ul>
 
 <h2>Install the Alibre Design add-on</h2>
+<p>For end users, run <code>GearsInstaller.exe</code> from the GitHub release. The installer requires .NET Framework 4.8.1 or later and administrator rights, registers the add-on for Alibre Design, and warns if the installed Alibre build is below the required build. Close Alibre Design before installing or uninstalling.</p>
+<p>For manual installation or development, use the PowerShell script:</p>
 <ol>
   <li>Build <code>GearsAddOn</code> (x64).</li>
   <li>Close Alibre Design.</li>

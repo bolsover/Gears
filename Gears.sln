@@ -8,6 +8,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GearsUI", "GearsUI\GearsUI.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GearsAddOn", "GearsAddOn\GearsAddOn.csproj", "{97453981-64C7-48A4-8CC1-A38242DC8617}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GearsInstaller", "GearsInstaller\GearsInstaller.csproj", "{9F57A413-EF16-4A2C-BF82-E0F208712DC3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +32,8 @@ Global
 		{97453981-64C7-48A4-8CC1-A38242DC8617}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{97453981-64C7-48A4-8CC1-A38242DC8617}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{97453981-64C7-48A4-8CC1-A38242DC8617}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9F57A413-EF16-4A2C-BF82-E0F208712DC3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9F57A413-EF16-4A2C-BF82-E0F208712DC3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9F57A413-EF16-4A2C-BF82-E0F208712DC3}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,11 @@
+﻿<Project>
+  <Target Name="GenerateGearsVersionAssemblyInfo" BeforeTargets="CoreCompile" Condition="'$(UsingMicrosoftNETSdk)' != 'true'">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <ItemGroup>
+      <_GearsVersionAttribute Include='[assembly: System.Reflection.AssemblyVersion("$(GearsVersion).0")]' />
+      <_GearsVersionAttribute Include='[assembly: System.Reflection.AssemblyFileVersion("$(GearsVersion).0")]' />
+      <Compile Include="$(IntermediateOutputPath)GearsVersion.AssemblyInfo.cs" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)GearsVersion.AssemblyInfo.cs" Lines="@(_GearsVersionAttribute)" Overwrite="true" />
+  </Target>
+</Project>

@@ -34,12 +34,29 @@ namespace UnitTests
             var directory = new DirectoryInfo(Path.GetDirectoryName(typeof(TestGearAddOn).Assembly.Location) ?? ".");
             while (directory != null)
             {
+                var outputCandidate = Path.Combine(directory.FullName, fileName);
+                if (File.Exists(outputCandidate)) return outputCandidate;
+
                 var candidate = Path.Combine(directory.FullName, "GearsAddOn", fileName);
                 if (File.Exists(candidate)) return candidate;
                 directory = directory.Parent;
             }
 
             Assert.Fail("Could not find GearsAddOn\\" + fileName + " above the test output folder.");
+            return null;
+        }
+
+        private static string FindProjectFile(string projectName, string fileName)
+        {
+            var directory = new DirectoryInfo(Path.GetDirectoryName(typeof(TestGearAddOn).Assembly.Location) ?? ".");
+            while (directory != null)
+            {
+                var candidate = Path.Combine(directory.FullName, projectName, fileName);
+                if (File.Exists(candidate)) return candidate;
+                directory = directory.Parent;
+            }
+
+            Assert.Fail("Could not find " + projectName + "\\" + fileName + " above the test output folder.");
             return null;
         }
 
@@ -50,9 +67,6 @@ namespace UnitTests
 
             Assert.AreEqual(GearTrainAddOn.MenuIdRoot, addOn.RootMenuItem);
             Assert.IsTrue(addOn.HasSubMenus(GearTrainAddOn.MenuIdRoot), "The root menu has no sub menus.");
-           
-
-          
         }
 
         [Test]
@@ -61,16 +75,13 @@ namespace UnitTests
             IAlibreAddOn addOn = CreateAddOn();
 
             Assert.AreEqual("Gears", addOn.MenuItemText(GearTrainAddOn.MenuIdRoot));
-           
-            Assert.AreEqual(string.Empty, addOn.MenuItemText(-1));
-          
 
-           
+            Assert.AreEqual(string.Empty, addOn.MenuItemText(-1));
+
+
             Assert.IsFalse(addOn.UseDedicatedRibbonTab());
             Assert.IsFalse(addOn.HasPersistentDataToSave("Part1"));
         }
-
-        
 
 
         [Test]
@@ -113,7 +124,6 @@ namespace UnitTests
             Assert.DoesNotThrow(addOn.CloseForm);
         }
 
-       
 
         [Test]
         public void Constructor_NullFormFactory_Throws()
@@ -193,6 +203,8 @@ namespace UnitTests
                 Assert.AreEqual("managed", root.GetProperty("dllType").GetString());
                 Assert.AreEqual("x64", root.GetProperty("arch").GetString());
                 Assert.AreEqual("GearsAddOn", root.GetProperty("folderName").GetString());
+                Assert.AreEqual(typeof(GearTrainAddOn).Assembly.GetName().Version,
+                    new Version(root.GetProperty("version").GetString() + ".0"));
             }
         }
 
@@ -202,6 +214,18 @@ namespace UnitTests
             var script = File.ReadAllText(FindAddOnFile("Install-GearsAddOn.ps1"));
             StringAssert.Contains(GearTrainAddOn.AddOnId, script);
             StringAssert.Contains(@"SOFTWARE\Alibre Design Add-Ons", script);
+        }
+
+        [Test]
+        public void InstallerScript_UsesTheAddOnIdentifierAndMinimumBuild()
+        {
+            var installer = File.ReadAllText(FindProjectFile("GearsInstaller", "GearsInstaller.iss"));
+            using (var json = JsonDocument.Parse(File.ReadAllText(FindAddOnFile("addon.json"))))
+            {
+                var minAlibreBuild = json.RootElement.GetProperty("minAlibreBuild").GetInt32();
+                StringAssert.Contains(GearTrainAddOn.AddOnId, installer);
+                StringAssert.Contains("#define MinAlibreBuild " + minAlibreBuild, installer);
+            }
         }
     }
 }

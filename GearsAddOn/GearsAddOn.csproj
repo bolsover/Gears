@@ -60,7 +60,9 @@
     <Content Include="GearsAddOn.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="addon.json">
+    <Content Include="$(IntermediateOutputPath)addon.json">
+      <Link>addon.json</Link>
+      <TargetPath>addon.json</TargetPath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Install-GearsAddOn.ps1">
@@ -77,5 +79,9 @@
       <Name>GearsUI</Name>
     </ProjectReference>
   </ItemGroup>
+  <Target Name="GenerateAddonManifest" BeforeTargets="PrepareForBuild">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;$manifest = [System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\addon.json'); $content = $manifest.Replace('__GEARS_VERSION__', '$(GearsVersion)'); [System.IO.File]::WriteAllText('$(MSBuildProjectDirectory)\$(IntermediateOutputPath)addon.json', $content, [System.Text.UTF8Encoding]::new($false))&quot;" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

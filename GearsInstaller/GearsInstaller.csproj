@@ -1,0 +1,32 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <ProjectGuid>{9F57A413-EF16-4A2C-BF82-E0F208712DC3}</ProjectGuid>
+    <ProjectTypeGuids>{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <AssemblyName>GearsInstaller</AssemblyName>
+    <RootNamespace>GearsInstaller</RootNamespace>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <InnoSetupCompiler Condition="'$(InnoSetupCompiler)' == '' and Exists('$(ProgramFiles(x86))\Inno Setup 7\ISCC.exe')">$(ProgramFiles(x86))\Inno Setup 7\ISCC.exe</InnoSetupCompiler>
+    <InnoSetupCompiler Condition="'$(InnoSetupCompiler)' == '' and Exists('$(ProgramFiles(x86))\Inno Setup 6\ISCC.exe')">$(ProgramFiles(x86))\Inno Setup 6\ISCC.exe</InnoSetupCompiler>
+    <InnoSetupCompiler Condition="'$(InnoSetupCompiler)' == '' and Exists('$(ProgramFiles)\Inno Setup 7\ISCC.exe')">$(ProgramFiles)\Inno Setup 7\ISCC.exe</InnoSetupCompiler>
+    <InnoSetupCompiler Condition="'$(InnoSetupCompiler)' == '' and Exists('$(ProgramFiles)\Inno Setup 6\ISCC.exe')">$(ProgramFiles)\Inno Setup 6\ISCC.exe</InnoSetupCompiler>
+    <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GearsAddOn\GearsAddOn.csproj">
+      <Project>{97453981-64C7-48A4-8CC1-A38242DC8617}</Project>
+      <Name>GearsAddOn</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.Common.targets" />
+  <Target Name="BuildGearsAddOn">
+    <MSBuild Projects="..\GearsAddOn\GearsAddOn.csproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=$(Platform)" />
+  </Target>
+  <Target Name="Build" DependsOnTargets="BuildGearsAddOn;CompileInstaller" />
+  <Target Name="CompileInstaller" DependsOnTargets="BuildGearsAddOn">
+    <Error Condition="'$(Configuration)' != 'Release'" Text="GearsInstaller is only available in Release configuration." />
+    <Error Condition="'$(InnoSetupCompiler)' == '' or !Exists('$(InnoSetupCompiler)')" Text="Inno Setup 6 or 7 was not found. Install Inno Setup or set /p:InnoSetupCompiler=path\to\ISCC.exe." />
+    <Exec Command="&quot;$(InnoSetupCompiler)&quot; /DConfiguration=$(Configuration) /DAppVersion=$(GearsVersion) /O&quot;$(MSBuildProjectDirectory)\bin\$(Configuration)&quot; &quot;$(MSBuildProjectDirectory)\GearsInstaller.iss&quot;" />
+  </Target>
+</Project>
