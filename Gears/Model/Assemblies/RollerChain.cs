@@ -14,6 +14,8 @@ namespace Bolsover.Gears.Model.Assemblies
     /// </summary>
     public sealed class RollerChain
     {
+        private double _efficiency = 1.0;
+
         /// <summary>The fewest links of a chain.</summary>
         public const int MinimumLinks = 4;
 
@@ -80,8 +82,23 @@ namespace Bolsover.Gears.Model.Assemblies
         /// <summary>Length of the chain as made (mm): <see cref="LinkCount"/> times the pitch.</summary>
         public double ChainLength => LinkCount * Profile.Pitch;
 
-        /// <summary>Speed ratio driver : driven, which is the number of teeth of the driven sprocket over those of the driver.</summary>
+        /// <summary>Reduction ratio (driver speed divided by driven speed): the number of teeth on the driven sprocket over the driver.</summary>
         public double GearRatio => (double)Driven.Teeth / Driver.Teeth;
+
+        /// <summary>Power efficiency of this chain drive (0 &lt; efficiency &lt;= 1); ideal by default.</summary>
+        public double Efficiency
+        {
+            get => _efficiency;
+            set
+            {
+                if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0.0 || value > 1.0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), "A transmission efficiency must be greater than zero and at most one.");
+                }
+
+                _efficiency = value;
+            }
+        }
 
         /// <summary>Angle of the smaller sprocket over which the chain wraps it, in degrees.</summary>
         public double SmallSprocketWrapDegrees

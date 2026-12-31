@@ -20,12 +20,38 @@ namespace UnitTests
         private sealed class FakeView : IGearTrainView
         {
             public double InputSpeedRpm => 1000.0;
-            public void ShowTree(TrainTreeNode root, object selectedTag) { }
-            public void ShowSelection(object selectedTag) { }
-            public void ShowProperties(object properties) { }
-            public void ShowScene(AssemblyScene scene, IReadOnlyCollection<object> selectedItems, ISet<GearComponent> hiddenGears) { }
-            public void ShowReport(GearTrainReport report) { }
-            public void ShowMessage(string message, bool isError) { }
+
+            public void ShowTree(TrainTreeNode root, object selectedTag)
+            {
+            }
+
+            public void ShowSelection(object selectedTag)
+            {
+            }
+
+            public void ShowProperties(object properties)
+            {
+            }
+
+            public void ShowScene(AssemblyScene scene, IReadOnlyCollection<object> selectedItems, ISet<GearComponent> hiddenGears)
+            {
+            }
+
+            public void ShowReport(GearTrainReport report)
+            {
+            }
+
+            public void ShowAnalysis(Bolsover.Gears.Model.Analysis.PowerFlowReport analysis)
+            {
+            }
+
+            public void ShowInputSpeed(double inputSpeedRpm)
+            {
+            }
+
+            public void ShowMessage(string message, bool isError)
+            {
+            }
         }
 
         private Shaft _shaft;
@@ -57,7 +83,7 @@ namespace UnitTests
             var items = PropertyLayoutResolver.Resolve(_properties, null);
 
             CollectionAssert.AreEquivalent(
-                new[] { "Id", "IsInput", "Diameter", "Length", "EndMargin", "RotationDeg", "Origin" },
+                new[] { "Id", "IsInput", "Diameter", "Length", "EndMargin", "OutputShare", "RotationDeg", "Origin" },
                 items.Select(i => i.Name).ToArray());
             Assert.IsTrue(items.All(i => i.Visible));
             Assert.AreEqual("Diameter (mm)", items.First(i => i.Name == "Diameter").DisplayName);
@@ -77,7 +103,7 @@ namespace UnitTests
             Assert.AreEqual("Length (mm, 0 = automatic)", names[0]);
             Assert.AreEqual("Diameter (mm)", names[1]);
             CollectionAssert.DoesNotContain(names, "Origin (mm)");
-            Assert.AreEqual(6, names.Length, "The properties that the layout does not mention follow, visible.");
+            Assert.AreEqual(7, names.Length, "The properties that the layout does not mention follow, visible.");
         }
 
         [Test]
@@ -93,7 +119,7 @@ namespace UnitTests
             Assert.AreEqual("Diameter", items[0].Name);
             Assert.IsFalse(items[0].Visible);
             Assert.IsTrue(items.Skip(1).All(i => i.Visible));
-            Assert.AreEqual(7, items.Count);
+            Assert.AreEqual(8, items.Count);
         }
 
         [Test]
@@ -106,6 +132,18 @@ namespace UnitTests
 
             Assert.AreEqual(42.0, _shaft.Diameter, 1e-12);
             Assert.AreEqual(42.0, (double)diameter.GetValue(filtered.GetPropertyOwner(diameter)), 1e-12);
+        }
+
+        [Test]
+        public void TestFiltered_OutputShareReadsAndWritesThroughToTheNode()
+        {
+            var filtered = new FilteredProperties(_properties, new TypePropertyLayout());
+            var outputShare = filtered.GetProperties().Cast<PropertyDescriptor>().First(p => p.Name == "OutputShare");
+
+            Assert.AreEqual(1.0, outputShare.GetValue(filtered.GetPropertyOwner(outputShare)));
+            outputShare.SetValue(filtered.GetPropertyOwner(outputShare), 2.5);
+
+            Assert.AreEqual(2.5, _shaft.OutputShare);
         }
 
         [Test]
@@ -134,8 +172,8 @@ namespace UnitTests
 
             var descriptors = new FilteredProperties(_properties, layout).GetProperties().Cast<PropertyDescriptor>().ToList();
 
-            Assert.AreEqual(8, descriptors.Count);
-            Assert.AreEqual(8, descriptors.Select(d => d.Name).Distinct().Count());
+            Assert.AreEqual(9, descriptors.Count);
+            Assert.AreEqual(9, descriptors.Select(d => d.Name).Distinct().Count());
         }
 
         [Test]

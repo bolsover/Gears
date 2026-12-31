@@ -20,6 +20,7 @@ namespace Bolsover.Gears.Gui.Presenters
             var assembly = _presenter.Assembly;
             var planetary = _presenter.Planetary;
             if (planetary != null) return new PlanetaryNodeProperties(_presenter, planetary);
+            if (ReferenceEquals(selected, assembly)) return new DesignCaseNodeProperties(_presenter);
 
             switch (selected)
             {

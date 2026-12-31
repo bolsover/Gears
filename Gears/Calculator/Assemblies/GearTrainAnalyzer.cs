@@ -57,7 +57,7 @@ namespace Bolsover.Gears.Calculator.Assemblies
                 else
                 {
                     shaftRows.Add(new ShaftSpeedRow(shaft.Id, null, null, IsLinearShaft(shaft)));
-                    warnings.Add($"Shaft '{shaft.Id}' is not connected to input shaft '{inputShaft.Id}' by a meshing relation.");
+                            warnings.Add($"Shaft '{shaft.Id}' is not connected to input shaft '{inputShaft.Id}' by a gear, belt or chain drive.");
                 }
             }
 
@@ -152,12 +152,26 @@ namespace Bolsover.Gears.Calculator.Assemblies
             var queue = new Queue<Shaft>();
             queue.Enqueue(inputShaft);
 
-            var edges = new List<(GearMeshRelation Relation, Shaft DriverShaft, Shaft DrivenShaft)>();
+            var edges = new List<(Shaft DriverShaft, Shaft DrivenShaft, double Factor, string DriverId, string DrivenId)>();
             foreach (var relation in assembly.Relations)
             {
                 assembly.FindMount(relation.Driver, out var driverShaft);
                 assembly.FindMount(relation.Driven, out var drivenShaft);
-                edges.Add((relation, driverShaft, drivenShaft));
+                edges.Add((driverShaft, drivenShaft, SpeedFactor(relation), relation.Driver.Id, relation.Driven.Id));
+            }
+
+            foreach (var belt in assembly.Belts)
+            {
+                assembly.FindMount(belt.Driver, out var driverShaft);
+                assembly.FindMount(belt.Driven, out var drivenShaft);
+                edges.Add((driverShaft, drivenShaft, 1.0 / belt.GearRatio, belt.Driver.Id, belt.Driven.Id));
+            }
+
+            foreach (var chain in assembly.Chains)
+            {
+                assembly.FindMount(chain.Driver, out var driverShaft);
+                assembly.FindMount(chain.Driven, out var drivenShaft);
+                edges.Add((driverShaft, drivenShaft, 1.0 / chain.GearRatio, chain.Driver.Id, chain.Driven.Id));
             }
 
             while (queue.Count > 0)
@@ -167,18 +181,17 @@ namespace Bolsover.Gears.Calculator.Assemblies
 
                 foreach (var edge in edges)
                 {
-                    var factor = SpeedFactor(edge.Relation);
                     Shaft other;
                     double otherSpeed;
                     if (ReferenceEquals(edge.DriverShaft, current))
                     {
                         other = edge.DrivenShaft;
-                        otherSpeed = currentSpeed * factor;
+                        otherSpeed = currentSpeed * edge.Factor;
                     }
                     else if (ReferenceEquals(edge.DrivenShaft, current))
                     {
                         other = edge.DriverShaft;
-                        otherSpeed = currentSpeed / factor;
+                        otherSpeed = currentSpeed / edge.Factor;
                     }
                     else
                     {
@@ -191,7 +204,7 @@ namespace Bolsover.Gears.Calculator.Assemblies
                         if (Math.Abs(known - otherSpeed) > tolerance)
                         {
                             throw new InvalidOperationException(
-                                $"The gear train locks up: meshing '{edge.Relation.Driver.Id}' with '{edge.Relation.Driven.Id}' " +
+                                $"The gear train locks up: connecting '{edge.DriverId}' with '{edge.DrivenId}' " +
                                 $"requires shaft '{other.Id}' to run at {GearPrecision.Round(otherSpeed)} rpm, " +
                                 $"but another mesh makes it run at {GearPrecision.Round(known)} rpm.");
                         }

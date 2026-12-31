@@ -43,6 +43,24 @@ namespace Bolsover.Gears.Gui.Presenters
         [DisplayName("Shaft")]
         public string ShaftId => _mount.Shaft?.Id;
 
+        [Category("Material")]
+        [DisplayName("Material ID")]
+        [Description("Built-in or custom material ID. A blank or unknown ID is not rated.")]
+        public string MaterialId
+        {
+            get => _gear.MaterialId;
+            set => _gear.MaterialId = value;
+        }
+
+        [Category("Material")]
+        [DisplayName("ISO 1328 accuracy grade")]
+        [Description("ISO 1328-1:2013 accuracy grade from 1 (finest) to 11 (coarsest).")]
+        public int AccuracyGrade
+        {
+            get => _gear.AccuracyGrade;
+            set => _gear.AccuracyGrade = value;
+        }
+
         [Category("Teeth")]
         [DisplayName("Teeth")]
         public int Teeth
@@ -209,6 +227,18 @@ namespace Bolsover.Gears.Gui.Presenters
                 if (driver == null) return 0.0;
                 return Bolsover.Gears.Calculator.HelicalPairGeometry.ExpectedShaftAngleDeg(
                     driver.HelixAngleDeg, driver.HelicalDirection, _gear.HelixAngleDeg, _gear.HelicalDirection);
+            }
+        }
+
+        [Category("Power flow")]
+        [DisplayName("Mesh efficiency")]
+        [Description("Fraction of input power delivered by this mesh (0 to 1); ideal by default.")]
+        public double Efficiency
+        {
+            get => _relation?.Efficiency ?? 1.0;
+            set
+            {
+                if (_relation != null) _relation.Efficiency = value;
             }
         }
 

@@ -159,6 +159,11 @@
     </ItemGroup>
     <ItemGroup>
         <Compile Include="Calculator\AlibreGearGenerator.cs" />
+        <Compile Include="Calculator\Analysis\CalculationReportBuilder.cs" />
+        <Compile Include="Calculator\Analysis\GearPairDesigner.cs" />
+        <Compile Include="Calculator\Analysis\GearPairRatingInput.cs" />
+        <Compile Include="Calculator\Analysis\Iso6336Calculator.cs" />
+        <Compile Include="Calculator\Analysis\MaterialLibrary.cs" />
         <Compile Include="Calculator\BevelBlankProfile.cs" />
         <Compile Include="Calculator\BevelBlankPoint.cs" />
         <Compile Include="Calculator\BevelToothSketch.cs" />
@@ -177,8 +182,20 @@
         <Compile Include="Calculator\NCalcLatexRenderer.cs" />
         <Compile Include="Calculator\Assemblies\GearAssemblySceneBuilder.cs" />
         <Compile Include="Calculator\Assemblies\GearTrainAnalyzer.cs" />
+        <Compile Include="Calculator\Analysis\PowerFlowAnalyzer.cs" />
         <Compile Include="Calculator\Assemblies\ShaftMeshBuilder.cs" />
+        <Compile Include="Model\Analysis\CalculationReportData.cs" />
+        <Compile Include="Model\Analysis\GearMaterial.cs" />
+        <Compile Include="Model\Analysis\GearPairCandidate.cs" />
+        <Compile Include="Model\Analysis\GearPairRating.cs" />
+        <Compile Include="Model\Analysis\GearPairRequirements.cs" />
+        <Compile Include="Model\Analysis\GearPairSearchResult.cs" />
         <Compile Include="Model\Assemblies\GearTrainReport.cs" />
+        <Compile Include="Model\Analysis\DesignCase.cs" />
+        <Compile Include="Model\Analysis\PowerFlowStatus.cs" />
+        <Compile Include="Model\Analysis\ShaftPowerRow.cs" />
+        <Compile Include="Model\Analysis\PowerFlowConnectionRow.cs" />
+        <Compile Include="Model\Analysis\PowerFlowReport.cs" />
         <Compile Include="Model\Assemblies\ShaftSpeedRow.cs" />
         <Compile Include="Model\Assemblies\GearSpeedRow.cs" />
         <Compile Include="Model\Assemblies\GearStageRow.cs" />

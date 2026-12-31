@@ -39,8 +39,9 @@ Each topic uses the same structure:
 3. **Limits enforced by Gears**: the conditions that the software rejects with an error message.
 
 <note>
-The formulae give <b>geometry</b>. They do not replace a strength rating (for example ISO 6336, AGMA 2001, AGMA 2003,
-ISO 13050 or ISO 606 load ratings). Always rate a gear or drive for load, life and lubrication before it is manufactured.
+The formulae describe geometry, not load capacity. Gears provides screening estimates based on ISO 6336 for supported external spur,
+helical and herringbone pairs; these are not complete standards calculations or certification. See [Gear-pair strength ratings](Strength-Rating.md)
+and the [Gear-pair design assistant](Design-Assistant.md). Always verify application-specific loads, life and lubrication before manufacture.
 </note>
 
 ## Conventions

@@ -7,10 +7,13 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Windows.Forms;
 using System.Windows.Forms.Integration;
 using Bolsover.Gears.Calculator;
 using Bolsover.Gears.Calculator.Alibre;
+using Bolsover.Gears.Calculator.Analysis;
+using Bolsover.Gears.Model.Analysis;
 using Bolsover.Gears.Calculator.Assemblies;
 using Bolsover.Gears.Gui.Presenters;
 using Bolsover.Gears.Model;
@@ -22,9 +25,10 @@ namespace Bolsover.Gears.Gui.Views
     /// Editor for multi-shaft gear trains: a tree of shafts and gears, a property grid, a 3D scene with one visual per
     /// part, and the gear ratio and speed report. Everything is driven by <see cref="GearTrainPresenter"/>.
     /// </summary>
-    public sealed class GearTrainForm : Form, IGearTrainView
+    public sealed class GearTrainForm : Form, IGearTrainView, IStrengthGearTrainView
     {
         private readonly GearTrainPresenter _presenter;
+        private readonly GearAssembly _initialAssembly;
         private readonly TreeView _tree = new TreeView { Dock = DockStyle.Fill, CheckBoxes = true, HideSelection = false };
         private readonly PropertyGrid _grid = new PropertyGrid { Dock = DockStyle.Fill, ToolbarVisible = false };
         private readonly HelixAssemblyViewport _viewport = new HelixAssemblyViewport();
@@ -33,6 +37,10 @@ namespace Bolsover.Gears.Gui.Views
         private readonly DataGridView _gearsGrid = CreateGrid();
         private readonly DataGridView _shaftsGrid = CreateGrid();
         private readonly DataGridView _stagesGrid = CreateGrid();
+        private readonly DataGridView _powerFlowGrid = CreateGrid();
+        private readonly DataGridView _connectionsGrid = CreateGrid();
+        private readonly DataGridView _strengthGrid = CreateGrid();
+        private readonly DataGridView _strengthFactorsGrid = CreateGrid();
         private readonly DataGridView _gearParamsGrid = CreateParameterGrid();
         private readonly DataGridView _meshParamsGrid = CreateParameterGrid();
         private readonly Label _gearParamsTitle = CreateTitleLabel();
@@ -53,8 +61,27 @@ namespace Bolsover.Gears.Gui.Views
             Font = new Font("Consolas", 9f)
         };
 
+        private readonly TextBox _powerFlowSummary = new TextBox
+        {
+            Dock = DockStyle.Top,
+            Height = 48,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical
+        };
+
+        private readonly TextBox _strengthSummary = new TextBox
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical
+        };
+
         private readonly ToolStripStatusLabel _status = new ToolStripStatusLabel("Ready");
         private readonly NumericUpDown _numSpeed = new NumericUpDown { Minimum = -100000, Maximum = 100000, DecimalPlaces = 3, Increment = 0.1m, Value = 1000, Width = 80 };
+        private bool _syncingSpeed;
         private readonly NumericUpDown _numAngle = new NumericUpDown { Minimum = -360, Maximum = 360, DecimalPlaces = 3, Increment = 0.1m, Value = 0, Width = 70 };
         private readonly ToolStripMenuItem _btnWireframe = new ToolStripMenuItem("Wireframe") { CheckOnClick = true };
         private readonly ToolStripMenuItem _btnShafts = new ToolStripMenuItem("Shafts") { CheckOnClick = true, Checked = true };
@@ -116,8 +143,13 @@ namespace Bolsover.Gears.Gui.Views
             }
         }
 
-        public GearTrainForm()
+        public GearTrainForm() : this(null)
         {
+        }
+
+        public GearTrainForm(GearAssembly initialAssembly)
+        {
+            _initialAssembly = initialAssembly;
             Text = "Gears " + typeof(GearTrainForm).Assembly.GetName().Version;
             Size = new Size(1400, 860);
             StartPosition = FormStartPosition.CenterScreen;
@@ -235,7 +267,7 @@ namespace Bolsover.Gears.Gui.Views
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colImperialUnit", HeaderText = "Imperial unit" });
             grid.Columns["colMetric"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["colImperial"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            
+
             return grid;
         }
 
@@ -292,7 +324,14 @@ namespace Bolsover.Gears.Gui.Views
                 SetSplitter(mainSplit, 360);
                 SetSplitter(leftSplit, leftSplit.Height / 2);
                 SetSplitter(rightSplit, (int)(rightSplit.Height * 0.62));
-                _presenter.NewTrain();
+                if (_initialAssembly == null)
+                {
+                    _presenter.NewTrain();
+                }
+                else
+                {
+                    _presenter.LoadAssembly(_initialAssembly);
+                }
             };
         }
 
@@ -300,9 +339,13 @@ namespace Bolsover.Gears.Gui.Views
         {
             var ddFile = new ToolStripMenuItem("&File");
             ddFile.DropDownItems.Add(btnNew);
+            ddFile.DropDownItems.Add("Design gear pair…", null, (s, e) => OpenGearPairDesigner());
             ddFile.DropDownItems.Add(new ToolStripSeparator());
             ddFile.DropDownItems.Add("Save gear train…", null, (s, e) => SaveTrain());
             ddFile.DropDownItems.Add("Load gear train…", null, (s, e) => LoadTrain());
+            ddFile.DropDownItems.Add(new ToolStripSeparator());
+            ddFile.DropDownItems.Add("Save calculation report (HTML)…", null, (s, e) => SaveCalculationReport());
+            ddFile.DropDownItems.Add("Print calculation report…", null, (s, e) => PrintCalculationReport());
             ddFile.DropDownItems.Add(new ToolStripSeparator());
             ddFile.DropDownItems.Add("Export STL…", null, (s, e) => ExportScene(false));
             ddFile.DropDownItems.Add("Export OBJ…", null, (s, e) => ExportScene(true));
@@ -313,6 +356,27 @@ namespace Bolsover.Gears.Gui.Views
             ddFile.DropDownItems.Add("E&xit", null, (s, e) => Close());
 
             return ddFile;
+        }
+
+        private void OpenGearPairDesigner()
+        {
+            using (var dialog = new GearPairDesignerDialog())
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedCandidate == null) return;
+
+                try
+                {
+                    var newForm = new GearTrainForm(dialog.SelectedCandidate.CreateAssembly())
+                    {
+                        AlibreExporter = this.AlibreExporter
+                    };
+                    newForm.Show(this);
+                }
+                catch (Exception exception)
+                {
+                    ShowMessage("Could not create the candidate train: " + exception.Message, true);
+                }
+            }
         }
 
         private ToolStripMenuItem CreateSpurMenu(Func<ToolStripMenuItem> createRemoveItem)
@@ -579,12 +643,106 @@ namespace Bolsover.Gears.Gui.Views
             AddTab(tabs, "Gears", _gearsGrid);
             AddTab(tabs, "Shafts", _shaftsGrid);
             AddTab(tabs, "Stages", _stagesGrid);
+            AddTab(tabs, "Power flow", CreatePowerFlowPanel());
+            AddTab(tabs, "Strength", CreateStrengthPanel());
             AddTab(tabs, "Gear parameters", CreateParameterPanel(_gearParamsTitle, _gearParamsGrid));
             _gearParametersTab = tabs.TabPages[tabs.TabPages.Count - 1];
             AddTab(tabs, "Mesh parameters", CreateParameterPanel(_meshParamsTitle, _meshParamsGrid));
             AddTab(tabs, "Imperial reference", CreateImperialPanel());
 
             return tabs;
+        }
+
+        private Control CreatePowerFlowPanel()
+        {
+            var panel = new Panel { Dock = DockStyle.Fill };
+            _powerFlowGrid.Dock = DockStyle.Fill;
+            _connectionsGrid.Dock = DockStyle.Bottom;
+            _connectionsGrid.Height = 115;
+            panel.Controls.Add(_powerFlowGrid);
+            panel.Controls.Add(_connectionsGrid);
+            panel.Controls.Add(_powerFlowSummary);
+            return panel;
+        }
+
+        private Control CreateStrengthPanel()
+        {
+            _strengthGrid.AutoGenerateColumns = false;
+            _strengthGrid.Columns.Clear();
+            _strengthGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            _strengthGrid.MultiSelect = false;
+            _strengthGrid.ReadOnly = true;
+            _strengthGrid.AllowUserToAddRows = false;
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Pair", nameof(GearPairRating.PairName), "0.00"));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Status", nameof(GearPairRating.Status)));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Contact MPa", nameof(GearPairRating.ContactStressMpa), "0.0"));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Pinion SH", nameof(GearPairRating.PinionContactSafetyFactor), "0.00"));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Wheel SH", nameof(GearPairRating.WheelContactSafetyFactor), "0.00"));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Pinion root MPa", nameof(GearPairRating.PinionRootStressMpa), "0.0"));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Wheel root MPa", nameof(GearPairRating.WheelRootStressMpa), "0.0"));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Pinion SF", nameof(GearPairRating.PinionBendingSafetyFactor), "0.00"));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Wheel SF", nameof(GearPairRating.WheelBendingSafetyFactor), "0.00"));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Governing gear", nameof(GearPairRating.GoverningGearId)));
+            _strengthGrid.Columns.Add(CreateStrengthColumn("Reason", nameof(GearPairRating.Reason)));
+            _strengthGrid.Columns["Reason"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            _strengthGrid.CellFormatting += FormatStrengthCell;
+            _strengthGrid.SelectionChanged += (sender, args) => ShowSelectedStrengthFactors();
+
+            _strengthFactorsGrid.AutoGenerateColumns = false;
+            _strengthFactorsGrid.Columns.Clear();
+            _strengthFactorsGrid.ReadOnly = true;
+            _strengthFactorsGrid.AllowUserToAddRows = false;
+            _strengthFactorsGrid.Columns.Add(CreateStrengthColumn("Member", nameof(RatingFactor.Member)));
+            _strengthFactorsGrid.Columns.Add(CreateStrengthColumn("Symbol", nameof(RatingFactor.Symbol)));
+            _strengthFactorsGrid.Columns.Add(CreateStrengthColumn("Value", nameof(RatingFactor.Value), "0.000"));
+            _strengthFactorsGrid.Columns.Add(CreateStrengthColumn("Units", nameof(RatingFactor.Units)));
+            _strengthFactorsGrid.Columns.Add(CreateStrengthColumn("Origin / assumption", nameof(RatingFactor.Origin)));
+            _strengthFactorsGrid.Columns["Origin"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+
+            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
+            SetSplitter(split, 245);
+            split.Panel1.Controls.Add(_strengthGrid);
+            split.Panel1.Controls.Add(_strengthSummary);
+            split.Panel2.Controls.Add(_strengthFactorsGrid);
+            return split;
+        }
+
+        private static DataGridViewTextBoxColumn CreateStrengthColumn(string header, string propertyName, string format = null)
+        {
+            var column = new DataGridViewTextBoxColumn
+            {
+                HeaderText = header,
+                DataPropertyName = propertyName,
+                Name = propertyName,
+                SortMode = DataGridViewColumnSortMode.Automatic,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells
+            };
+            if (!string.IsNullOrEmpty(format)) column.DefaultCellStyle.Format = format;
+            return column;
+        }
+
+        private void FormatStrengthCell(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.RowIndex >= _strengthGrid.Rows.Count) return;
+            var rating = _strengthGrid.Rows[e.RowIndex].DataBoundItem as GearPairRating;
+            if (rating == null) return;
+
+            if (_strengthGrid.Columns[e.ColumnIndex].DataPropertyName == nameof(GearPairRating.Status))
+            {
+                e.CellStyle.ForeColor = rating.Status == GearPairRatingStatus.Pass
+                    ? Color.DarkGreen
+                    : rating.Status == GearPairRatingStatus.Marginal
+                        ? Color.DarkGoldenrod
+                        : rating.Status == GearPairRatingStatus.Fail
+                            ? Color.DarkRed
+                            : SystemColors.GrayText;
+                e.CellStyle.Font = new Font(_strengthGrid.Font, FontStyle.Bold);
+            }
+            else if (_strengthGrid.Columns[e.ColumnIndex].DataPropertyName == nameof(GearPairRating.GoverningGearId))
+            {
+                e.CellStyle.ForeColor = Color.DarkRed;
+                e.CellStyle.Font = new Font(_strengthGrid.Font, FontStyle.Bold);
+            }
         }
 
         private SplitContainer CreateRightSplit(TabControl tabs)
@@ -758,7 +916,10 @@ namespace Bolsover.Gears.Gui.Views
             _viewport.ItemPicked += tag => _presenter.ToggleSelection(tag);
             _view2D.ItemPicked += tag => _presenter.ToggleSelection(tag);
 
-            _numSpeed.ValueChanged += (s, e) => _presenter.Refresh();
+            _numSpeed.ValueChanged += (s, e) =>
+            {
+                if (!_syncingSpeed) _presenter.Refresh();
+            };
             _numAngle.ValueChanged += (s, e) =>
             {
                 if (_syncingAngle) return;
@@ -861,6 +1022,73 @@ namespace Bolsover.Gears.Gui.Views
 
         /// <summary>Exports every gear, shaft, carrier and belt of the train to one new Alibre assembly.</summary>
         private void ExportAllToAlibre() => _alibreExport.ExportAllToAlibre();
+
+        private void SaveCalculationReport()
+        {
+            if (_presenter.Assembly.DesignCase == null)
+            {
+                ShowMessage("A calculation report requires a saved design case.", true);
+                return;
+            }
+
+            using (var dialog = new SaveFileDialog
+                   {
+                       Filter = "HTML report (*.html)|*.html",
+                       DefaultExt = "html",
+                       AddExtension = true,
+                       FileName = "GearTrainCalculation.html",
+                       Title = "Save calculation report"
+                   })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (!TryBuildCalculationReport(out var html)) return;
+
+                try
+                {
+                    File.WriteAllText(dialog.FileName, html, new UTF8Encoding(false));
+                    ShowMessage("Calculation report saved.", false);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    ShowMessage("Could not save the calculation report: " + ex.Message, true);
+                }
+            }
+        }
+
+        private void PrintCalculationReport()
+        {
+            if (!TryBuildCalculationReport(out var html)) return;
+
+            try
+            {
+                using (var form = HtmlDocumentForm.FromHtml("Calculation report", html, true))
+                {
+                    form.ShowDialog(this);
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowMessage("Could not print the calculation report: " + ex.Message, true);
+            }
+        }
+
+        private bool TryBuildCalculationReport(out string html)
+        {
+            html = null;
+            if (_presenter.Assembly.DesignCase == null)
+            {
+                ShowMessage("A calculation report requires a saved design case.", true);
+                return false;
+            }
+
+            if (!CalculationReportDetailsDialog.TryShow(this, out var project, out var author, out var revision)) return false;
+
+            var version = typeof(GearTrainForm).Assembly.GetName().Version?.ToString() ?? "Not available";
+            var data = new CalculationReportData(_presenter.Assembly, _presenter.Report, _presenter.Analysis,
+                _presenter.StrengthRatings, project, author, revision, version);
+            html = CalculationReportBuilder.BuildHtml(data);
+            return true;
+        }
 
         private void RunCommand(Action command)
         {
@@ -1132,6 +1360,76 @@ namespace Bolsover.Gears.Gui.Views
             _shaftsGrid.DataSource = report.Shafts.ToList();
             _stagesGrid.DataSource = report.Stages.ToList();
             ShowParameters();
+        }
+
+        public void ShowAnalysis(PowerFlowReport analysis)
+        {
+            if (analysis == null)
+            {
+                _powerFlowSummary.Text = string.Empty;
+                _powerFlowGrid.DataSource = null;
+                _connectionsGrid.DataSource = null;
+                return;
+            }
+
+            var warningText = analysis.Warnings.Count == 0 ? string.Empty : Environment.NewLine + string.Join(Environment.NewLine, analysis.Warnings);
+            _powerFlowSummary.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                "Input: {0:0.###} kW at {1:0.###} rpm on {2}; output: {3:0.###} kW{4}", analysis.InputPowerKw, analysis.InputSpeedRpm,
+                analysis.InputShaftId, analysis.OutputPowerKw, warningText);
+            _powerFlowGrid.DataSource = analysis.Shafts.ToList();
+            _connectionsGrid.DataSource = analysis.Connections.ToList();
+        }
+
+        public void ShowStrength(IReadOnlyList<GearPairRating> ratings)
+        {
+            var items = ratings?.ToList();
+            _strengthGrid.DataSource = null;
+            _strengthFactorsGrid.DataSource = null;
+            _strengthGrid.DataSource = items;
+
+            if (ratings == null)
+            {
+                _strengthSummary.Text = "No design case is defined; strength is not evaluated.";
+            }
+            else if (items.Count == 0)
+            {
+                _strengthSummary.Text = "No gear-mesh pairs are available for strength screening.";
+            }
+            else
+            {
+                _strengthSummary.Text = "ISO 6336-based screening only; not a complete ISO 6336 rating or certification. Select a pair to inspect factors and assumptions.";
+            }
+
+            ShowSelectedStrengthFactors();
+        }
+
+        private void ShowSelectedStrengthFactors()
+        {
+            var rating = _strengthGrid.CurrentRow?.DataBoundItem as GearPairRating;
+            _strengthFactorsGrid.DataSource = rating?.Factors.ToList();
+            if (rating != null)
+            {
+                _strengthSummary.Text = "ISO 6336-based screening only; not a complete ISO 6336 rating or certification." + Environment.NewLine +
+                                        rating.Status + ": " + rating.Reason;
+            }
+        }
+
+        public void ShowInputSpeed(double inputSpeedRpm)
+        {
+            if (double.IsNaN(inputSpeedRpm) || double.IsInfinity(inputSpeedRpm)) return;
+            var bounded = Math.Max((double)_numSpeed.Minimum, Math.Min((double)_numSpeed.Maximum, inputSpeedRpm));
+            var value = (decimal)bounded;
+            if (_numSpeed.Value == value) return;
+
+            _syncingSpeed = true;
+            try
+            {
+                _numSpeed.Value = value;
+            }
+            finally
+            {
+                _syncingSpeed = false;
+            }
         }
 
         public void ShowMessage(string message, bool isError)

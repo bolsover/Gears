@@ -43,6 +43,24 @@ namespace Bolsover.Gears.Gui.Presenters
         [DisplayName("Shaft")]
         public string ShaftId => _mount.Shaft?.Id;
 
+        [Category("Material")]
+        [DisplayName("Material ID")]
+        [Description("Built-in or custom material ID. A blank or unknown ID is not rated.")]
+        public string MaterialId
+        {
+            get => _component.MaterialId;
+            set => _component.MaterialId = value;
+        }
+
+        [Category("Material")]
+        [DisplayName("ISO 1328 accuracy grade")]
+        [Description("ISO 1328-1:2013 accuracy grade from 1 (finest) to 11 (coarsest).")]
+        public int AccuracyGrade
+        {
+            get => _component.AccuracyGrade;
+            set => _component.AccuracyGrade = value;
+        }
+
         [Category("Teeth")]
         [DisplayName("Module (mm)")]
         [Description("Meshing gears share one module: changing it here changes every gear that meshes with this one.")]

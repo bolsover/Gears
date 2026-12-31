@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Bolsover.Gears.Model;
+using Bolsover.Gears.Model.Analysis;
 
 namespace Bolsover.Gears.Model.Assemblies
 {
@@ -29,7 +30,27 @@ namespace Bolsover.Gears.Model.Assemblies
         {
             if (assembly == null) throw new ArgumentNullException(nameof(assembly));
 
-            var dto = new AssemblyDto { Version = CurrentVersion };
+            var dto = new AssemblyDto
+            {
+                Version = CurrentVersion,
+                CustomMaterials = assembly.CustomMaterials.Select(ToDto).ToList(),
+                DesignCase = assembly.DesignCase == null
+                    ? null
+                    : new DesignCaseDto
+                    {
+                        InputPowerKw = assembly.DesignCase.InputPowerKw,
+                        InputSpeedRpm = assembly.DesignCase.InputSpeedRpm,
+                        ApplicationFactor = assembly.DesignCase.ApplicationFactor,
+                        RequiredLifeHours = assembly.DesignCase.RequiredLifeHours,
+                        FaceLoadFactor = assembly.DesignCase.FaceLoadFactor,
+                        TransverseLoadFactor = assembly.DesignCase.TransverseLoadFactor,
+                        TransverseBendingLoadFactor = assembly.DesignCase.TransverseBendingLoadFactor,
+                        ContactSurfaceFactor = assembly.DesignCase.ContactSurfaceFactor,
+                        DynamicFactorOverride = assembly.DesignCase.DynamicFactorOverride,
+                        MinPittingSafety = assembly.DesignCase.MinPittingSafety,
+                        MinBendingSafety = assembly.DesignCase.MinBendingSafety
+                    }
+            };
             foreach (var shaft in assembly.Shafts)
             {
                 var shaftDto = new ShaftDto
@@ -41,7 +62,8 @@ namespace Bolsover.Gears.Model.Assemblies
                     Diameter = shaft.Diameter,
                     Length = shaft.Length,
                     EndMargin = shaft.EndMargin,
-                    RotationRad = shaft.RotationRad
+                    RotationRad = shaft.RotationRad,
+                    OutputShare = shaft.OutputShare
                 };
 
                 foreach (var mount in shaft.Mounts)
@@ -65,7 +87,8 @@ namespace Bolsover.Gears.Model.Assemblies
                     CentreLineAngleDeg = relation.CentreLineAngleDeg,
                     CentreDistance = relation.CentreDistanceOverride,
                     ShaftAngleDeg = relation.ShaftAngleDeg,
-                    OffsetMm = relation.OffsetMm
+                    OffsetMm = relation.OffsetMm,
+                    Efficiency = relation.Efficiency
                 });
             }
 
@@ -78,7 +101,8 @@ namespace Bolsover.Gears.Model.Assemblies
                     Driver = belt.Driver.Id,
                     Driven = belt.Driven.Id,
                     CentreDistance = belt.CentreDistance,
-                    CentreLineAngleDeg = belt.CentreLineAngleDeg
+                    CentreLineAngleDeg = belt.CentreLineAngleDeg,
+                    Efficiency = belt.Efficiency
                 });
             }
 
@@ -91,7 +115,8 @@ namespace Bolsover.Gears.Model.Assemblies
                     Driver = chain.Driver.Id,
                     Driven = chain.Driven.Id,
                     CentreDistance = chain.CentreDistance,
-                    CentreLineAngleDeg = chain.CentreLineAngleDeg
+                    CentreLineAngleDeg = chain.CentreLineAngleDeg,
+                    Efficiency = chain.Efficiency
                 });
             }
 
@@ -119,6 +144,29 @@ namespace Bolsover.Gears.Model.Assemblies
             }
 
             var assembly = new GearAssembly();
+            foreach (var materialDto in dto.CustomMaterials ?? new List<MaterialDto>())
+            {
+                assembly.CustomMaterials.Add(materialDto == null ? null : FromDto(materialDto));
+            }
+
+            if (dto.DesignCase != null)
+            {
+                assembly.DesignCase = new DesignCase
+                {
+                    InputPowerKw = dto.DesignCase.InputPowerKw,
+                    InputSpeedRpm = dto.DesignCase.InputSpeedRpm ?? 1000.0,
+                    ApplicationFactor = dto.DesignCase.ApplicationFactor ?? 1.25,
+                    RequiredLifeHours = dto.DesignCase.RequiredLifeHours ?? 20000.0,
+                    FaceLoadFactor = dto.DesignCase.FaceLoadFactor ?? 1.3,
+                    TransverseLoadFactor = dto.DesignCase.TransverseLoadFactor ?? 1.25,
+                    TransverseBendingLoadFactor = dto.DesignCase.TransverseBendingLoadFactor ?? 1.35,
+                    ContactSurfaceFactor = dto.DesignCase.ContactSurfaceFactor ?? 0.85,
+                    DynamicFactorOverride = dto.DesignCase.DynamicFactorOverride,
+                    MinPittingSafety = dto.DesignCase.MinPittingSafety ?? 1.0,
+                    MinBendingSafety = dto.DesignCase.MinBendingSafety ?? 1.4
+                };
+            }
+
             var gears = new Dictionary<string, GearComponent>(StringComparer.Ordinal);
 
             foreach (var shaftDto in dto.Shafts ?? new List<ShaftDto>())
@@ -133,7 +181,8 @@ namespace Bolsover.Gears.Model.Assemblies
                     Diameter = shaftDto.Diameter,
                     Length = shaftDto.Length,
                     EndMargin = shaftDto.EndMargin,
-                    RotationRad = shaftDto.RotationRad
+                    RotationRad = shaftDto.RotationRad,
+                    OutputShare = shaftDto.OutputShare ?? 1.0
                 };
 
                 foreach (var gearDto in shaftDto.Gears ?? new List<GearDto>())
@@ -171,6 +220,7 @@ namespace Bolsover.Gears.Model.Assemblies
 
                 var added = assembly.AddRelation(driver, driven, meshType, relationDto.CentreLineAngleDeg, relationDto.ShaftAngleDeg, relationDto.OffsetMm);
                 added.CentreDistanceOverride = relationDto.CentreDistance;
+                added.Efficiency = relationDto.Efficiency ?? 1.0;
             }
 
             foreach (var beltDto in dto.Belts ?? new List<BeltDto>())
@@ -188,7 +238,8 @@ namespace Bolsover.Gears.Model.Assemblies
                 var belt = new TimingBelt(beltDto.Id, driverPulley, drivenPulley, beltDto.CentreDistance)
                 {
                     Name = beltDto.Name ?? beltDto.Id,
-                    CentreLineAngleDeg = beltDto.CentreLineAngleDeg
+                    CentreLineAngleDeg = beltDto.CentreLineAngleDeg,
+                    Efficiency = beltDto.Efficiency ?? 1.0
                 };
                 assembly.AddBelt(belt);
             }
@@ -208,7 +259,8 @@ namespace Bolsover.Gears.Model.Assemblies
                 var chain = new RollerChain(chainDto.Id, driverSprocket, drivenSprocket, chainDto.CentreDistance)
                 {
                     Name = chainDto.Name ?? chainDto.Id,
-                    CentreLineAngleDeg = chainDto.CentreLineAngleDeg
+                    CentreLineAngleDeg = chainDto.CentreLineAngleDeg,
+                    Efficiency = chainDto.Efficiency ?? 1.0
                 };
                 assembly.AddChain(chain);
             }
@@ -230,6 +282,39 @@ namespace Bolsover.Gears.Model.Assemblies
 
         private static double[] ToArray(Vector3D v) => new[] { v.X, v.Y, v.Z };
 
+        private static MaterialDto ToDto(GearMaterial material)
+        {
+            if (material == null) return null;
+            return new MaterialDto
+            {
+                Id = material.Id,
+                Name = material.Name,
+                ContactStressLimitMpa = material.ContactStressLimitMpa,
+                BendingStressLimitMpa = material.BendingStressLimitMpa,
+                YoungsModulusMpa = material.YoungsModulusMpa,
+                PoissonsRatio = material.PoissonsRatio,
+                StrengthSource = material.StrengthSource,
+                ElasticitySource = material.ElasticitySource,
+                IsReferenceOnly = material.IsReferenceOnly
+            };
+        }
+
+        private static GearMaterial FromDto(MaterialDto dto)
+        {
+            return new GearMaterial
+            {
+                Id = dto.Id,
+                Name = dto.Name,
+                ContactStressLimitMpa = dto.ContactStressLimitMpa,
+                BendingStressLimitMpa = dto.BendingStressLimitMpa,
+                YoungsModulusMpa = dto.YoungsModulusMpa,
+                PoissonsRatio = dto.PoissonsRatio,
+                StrengthSource = dto.StrengthSource,
+                ElasticitySource = dto.ElasticitySource,
+                IsReferenceOnly = dto.IsReferenceOnly ?? false
+            };
+        }
+
         private static Vector3D ToVector(double[] values, string name)
         {
             if (values == null || values.Length != 3)
@@ -248,7 +333,9 @@ namespace Bolsover.Gears.Model.Assemblies
                 Name = component.Name,
                 Module = component.Module,
                 PressureAngleDeg = component.PressureAngleDeg,
-                FaceWidth = component.FaceWidth
+                FaceWidth = component.FaceWidth,
+                MaterialId = component.MaterialId,
+                AccuracyGrade = component.AccuracyGrade
             };
 
             switch (component)
@@ -546,6 +633,8 @@ namespace Bolsover.Gears.Model.Assemblies
             component.Module = dto.Module;
             component.PressureAngleDeg = dto.PressureAngleDeg;
             component.FaceWidth = dto.FaceWidth;
+            component.MaterialId = dto.MaterialId;
+            component.AccuracyGrade = dto.AccuracyGrade ?? GearComponent.DefaultAccuracyGrade;
             return component;
         }
 
@@ -709,6 +798,8 @@ namespace Bolsover.Gears.Model.Assemblies
         private sealed class AssemblyDto
         {
             public int Version { get; set; }
+            public DesignCaseDto DesignCase { get; set; }
+            public List<MaterialDto> CustomMaterials { get; set; } = new List<MaterialDto>();
             public List<ShaftDto> Shafts { get; set; } = new List<ShaftDto>();
             public List<RelationDto> Relations { get; set; } = new List<RelationDto>();
 
@@ -719,6 +810,34 @@ namespace Bolsover.Gears.Model.Assemblies
             public List<BeltDto> Chains { get; set; } = new List<BeltDto>();
         }
 
+        private sealed class MaterialDto
+        {
+            public string Id { get; set; }
+            public string Name { get; set; }
+            public double? ContactStressLimitMpa { get; set; }
+            public double? BendingStressLimitMpa { get; set; }
+            public double? YoungsModulusMpa { get; set; }
+            public double? PoissonsRatio { get; set; }
+            public string StrengthSource { get; set; }
+            public string ElasticitySource { get; set; }
+            public bool? IsReferenceOnly { get; set; }
+        }
+
+        private sealed class DesignCaseDto
+        {
+            public double InputPowerKw { get; set; }
+            public double? InputSpeedRpm { get; set; }
+            public double? ApplicationFactor { get; set; }
+            public double? RequiredLifeHours { get; set; }
+            public double? FaceLoadFactor { get; set; }
+            public double? TransverseLoadFactor { get; set; }
+            public double? TransverseBendingLoadFactor { get; set; }
+            public double? ContactSurfaceFactor { get; set; }
+            public double? DynamicFactorOverride { get; set; }
+            public double? MinPittingSafety { get; set; }
+            public double? MinBendingSafety { get; set; }
+        }
+
         private sealed class BeltDto
         {
             public string Id { get; set; }
@@ -727,6 +846,7 @@ namespace Bolsover.Gears.Model.Assemblies
             public string Driven { get; set; }
             public double CentreDistance { get; set; }
             public double CentreLineAngleDeg { get; set; }
+            public double? Efficiency { get; set; }
         }
 
         private sealed class ShaftDto
@@ -739,6 +859,7 @@ namespace Bolsover.Gears.Model.Assemblies
             public double Length { get; set; }
             public double EndMargin { get; set; }
             public double RotationRad { get; set; }
+            public double? OutputShare { get; set; }
             public List<GearDto> Gears { get; set; } = new List<GearDto>();
         }
 
@@ -750,6 +871,8 @@ namespace Bolsover.Gears.Model.Assemblies
             public double Module { get; set; }
             public double PressureAngleDeg { get; set; }
             public double FaceWidth { get; set; }
+            public string MaterialId { get; set; }
+            public int? AccuracyGrade { get; set; }
             public double AxialOffset { get; set; }
             public double PhaseOffsetRad { get; set; }
 
@@ -777,6 +900,7 @@ namespace Bolsover.Gears.Model.Assemblies
 
             /// <summary>Bevel bore and hub (mm); zero means automatic. Absent in older files, which get the automatic values and a hub.</summary>
             public double? BoreDiameter { get; set; }
+
             public bool? HasHub { get; set; }
             public double? HubDiameter { get; set; }
             public double? HubLength { get; set; }
@@ -786,6 +910,7 @@ namespace Bolsover.Gears.Model.Assemblies
 
             /// <summary>HTD pulley: the belt series (Htd3M, Htd5M, Htd8M or Htd14M) and the optional flanges (mm).</summary>
             public string HtdSeries { get; set; }
+
             public string BeltProfile { get; set; }
             public bool? HasFlanges { get; set; }
             public double? FlangeHeight { get; set; }
@@ -793,21 +918,25 @@ namespace Bolsover.Gears.Model.Assemblies
 
             /// <summary>Cycloidal gear: Wheel or Pinion, the optional clearance (mm) and the centre hole (mm); the teeth of the mate are in <see cref="MateTeeth"/>.</summary>
             public string CycloidalRole { get; set; }
+
             public bool? CustomSlopEnabled { get; set; }
             public double? CustomSlop { get; set; }
             public double? CentreHole { get; set; }
 
             /// <summary>Sprocket: the ISO 606 chain series (B06 to B40) and the tooth form (Maximum or Minimum); the teeth, bore and hub use the shared fields.</summary>
             public string ChainSeries { get; set; }
+
             public string ToothForm { get; set; }
 
             /// <summary>Spiral, zerol and hypoid bevel gears: the mean spiral angle (degrees; the pinion's for a hypoid pair), the cutter radius (mm, zero is automatic) and the hand ("R" or "L").</summary>
             public double? MeanSpiralAngleDeg { get; set; }
+
             public double? CutterRadius { get; set; }
             public string Hand { get; set; }
 
             /// <summary>Hypoid gears: the offset of the pinion axis (mm) and whether this is the pinion.</summary>
             public double? OffsetMm { get; set; }
+
             public bool? IsPinion { get; set; }
         }
 
@@ -823,6 +952,8 @@ namespace Bolsover.Gears.Model.Assemblies
 
             /// <summary>Angle between the two shafts (degrees) of a crossed helical mesh; absent (0) in older files and for the other mesh types.</summary>
             public double ShaftAngleDeg { get; set; }
+
+            public double? Efficiency { get; set; }
 
             /// <summary>Offset between the shafts (mm) of a hypoid mesh; absent (0) in older files and for the other mesh types.</summary>
             public double OffsetMm { get; set; }

@@ -19,7 +19,10 @@ namespace UnitTests
             public string Message;
             public bool IsError;
 
-            public void ShowTree(TrainTreeNode root, object selectedTag) { }
+            public void ShowTree(TrainTreeNode root, object selectedTag)
+            {
+            }
+
             public void ShowSelection(object selectedTag) => SelectionShown = selectedTag;
             public void ShowProperties(object properties) => Properties = properties;
 
@@ -28,7 +31,17 @@ namespace UnitTests
                 SceneSelectedItems = new List<object>(selectedItems);
             }
 
-            public void ShowReport(GearTrainReport report) { }
+            public void ShowReport(GearTrainReport report)
+            {
+            }
+
+            public void ShowAnalysis(Bolsover.Gears.Model.Analysis.PowerFlowReport analysis)
+            {
+            }
+
+            public void ShowInputSpeed(double inputSpeedRpm)
+            {
+            }
 
             public void ShowMessage(string message, bool isError)
             {
@@ -96,7 +109,6 @@ namespace UnitTests
         public void TestToggleSelection_IgnoresItemsThatCannotBeSelected()
         {
             _presenter.ToggleSelection(null);
-            _presenter.ToggleSelection(_presenter.Assembly);
             _presenter.ToggleSelection("text");
 
             Assert.AreEqual(0, _presenter.SelectedItems.Count);
@@ -121,10 +133,19 @@ namespace UnitTests
         {
             _presenter.ToggleSelection(_first);
 
-            _presenter.Select(_presenter.Assembly);
+            _presenter.Select("unknown");
 
             Assert.AreEqual(0, _presenter.SelectedItems.Count);
             Assert.IsNull(_presenter.Selected);
+        }
+
+        [Test]
+        public void TestSelect_AssemblyRoot_ShowsDesignCaseProperties()
+        {
+            _presenter.Select(_presenter.Assembly);
+
+            Assert.AreSame(_presenter.Assembly, _presenter.Selected);
+            Assert.IsInstanceOf<DesignCaseNodeProperties>(_view.Properties);
         }
 
         [Test]

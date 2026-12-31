@@ -179,6 +179,8 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Gui\HelixMeshAdapter.cs" />
+    <Compile Include="Gui\Presenters\CustomMaterialCollectionEditor.cs" />
+        <Compile Include="Gui\Presenters\DesignCaseNodeProperties.cs" />
     <Compile Include="Gui\Presenters\GearTrainPresenter.cs" />
     <Compile Include="Gui\Presenters\GearNodeProperties.cs" />
     <Compile Include="Gui\Presenters\ComponentNodePropertiesBase.cs" />
@@ -213,12 +215,15 @@
     <Compile Include="Gui\Presenters\PropertyLayoutResolver.cs" />
     <Compile Include="Gui\Presenters\PropertyLayoutStore.cs" />
     <Compile Include="Gui\Presenters\FilteredProperties.cs" />
+    <Compile Include="Gui\Views\CalculationReportDetailsDialog.cs" />
+    <Compile Include="Gui\Views\GearPairDesignerDialog.cs" />
     <Compile Include="Gui\Views\MarkdownTopicRenderer.cs" />
     <Compile Include="Gui\Views\MarkdownTopic.cs" />
     <Compile Include="Gui\Views\PropertyLayoutDialog.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Gui\Views\IGearTrainView.cs" />
+    <Compile Include="Gui\Views\IStrengthGearTrainView.cs" />
     <Compile Include="Gui\Views\NumericUpDownEditor.cs" />
     <Compile Include="Gui\Views\ExportChoiceDialog.cs" />
     <Compile Include="Gui\Views\ExportChoice.cs" />

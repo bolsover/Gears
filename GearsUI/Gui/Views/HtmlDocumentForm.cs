@@ -12,10 +12,16 @@ namespace Bolsover.Gears.Gui.Views
     public sealed class HtmlDocumentForm : Form
     {
         private readonly WebBrowser _browser;
+        private bool _printWhenReady;
 
         public HtmlDocumentForm(string title, string path)
+            : this(title, path, null, false)
         {
-            if (string.IsNullOrEmpty(path)) throw new ArgumentException("A document path is required.", nameof(path));
+        }
+
+        private HtmlDocumentForm(string title, string path, string html, bool printWhenReady)
+        {
+            if (string.IsNullOrEmpty(path) && html == null) throw new ArgumentException("A document path or HTML content is required.");
 
             Text = title;
             StartPosition = FormStartPosition.CenterParent;
@@ -34,14 +40,33 @@ namespace Bolsover.Gears.Gui.Views
                 WebBrowserShortcutsEnabled = true
             };
             _browser.Navigating += OnNavigating;
+            _browser.DocumentCompleted += OnDocumentCompleted;
             Controls.Add(_browser);
+            _printWhenReady = printWhenReady;
 
             KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Escape) Close();
             };
 
-            _browser.Navigate(new Uri(path));
+            if (html != null) _browser.DocumentText = html;
+            else _browser.Navigate(new Uri(path));
+        }
+
+        public static HtmlDocumentForm FromHtml(string title, string html, bool printWhenReady = false)
+        {
+            if (html == null) throw new ArgumentNullException(nameof(html));
+            return new HtmlDocumentForm(title, null, html, printWhenReady);
+        }
+
+        /// <summary>Opens the standard Windows print dialog for the displayed document.</summary>
+        public void Print() => _browser.ShowPrintDialog();
+
+        private void OnDocumentCompleted(object sender, WebBrowserDocumentCompletedEventArgs e)
+        {
+            if (!_printWhenReady) return;
+            _printWhenReady = false;
+            Print();
         }
 
         private void OnNavigating(object sender, WebBrowserNavigatingEventArgs e)
