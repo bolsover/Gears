@@ -124,6 +124,7 @@ namespace Bolsover.Gears.Gui.Views
 
         private readonly NumericUpDown _numAnimSpeed = new NumericUpDown { Minimum = -600, Maximum = 600, DecimalPlaces = 3, Increment = 0.1m, Value = 30, Width = 70 };
         private readonly Timer _animationTimer = new Timer { Interval = 60 };
+        private ContextMenuStrip _workspaceContextMenu;
 
         private bool _syncingAngle;
         private bool _updating;
@@ -1001,6 +1002,8 @@ namespace Bolsover.Gears.Gui.Views
             _grid.PropertyValueChanged += (s, e) => BeginInvoke(new Action(_presenter.Refresh));
             _viewport.ItemPicked += tag => _presenter.ToggleSelection(tag);
             _view2D.ItemPicked += tag => _presenter.ToggleSelection(tag);
+            _viewport.ContextMenuRequested += ShowWorkspaceContextMenu;
+            _view2D.ContextMenuRequested += ShowWorkspaceContextMenu;
             _viewport.PartDragStarted += HandlePartDragStarted;
             _viewport.PartDragOver += HandlePartDragOver;
             _viewport.PartDropRequested += HandlePartDropRequested;
@@ -1173,7 +1176,15 @@ namespace Bolsover.Gears.Gui.Views
             menu.Closed += (s, e) =>
             {
                 if (ReferenceEquals(_dropMenu, menu)) _dropMenu = null;
-                menu.Dispose();
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke((Action)menu.Dispose);
+                }
+                else
+                {
+                    menu.Dispose();
+                }
+
                 _viewport.CompleteDrag();
             };
 
@@ -1854,6 +1865,74 @@ namespace Bolsover.Gears.Gui.Views
         {
             _viewport.SetScene(_scene, _selectedItems, _hidden, _btnWireframe.Checked, _btnShafts.Checked);
             _view2D.SetScene(_scene, _selectedItems, _hidden, _btnShafts.Checked);
+        }
+
+        private void ShowWorkspaceContextMenu(object clickedItem)
+        {
+            var menu = CreateWorkspaceContextMenu(clickedItem);
+            if (_workspaceContextMenu != null) _workspaceContextMenu.Dispose();
+            _workspaceContextMenu = menu;
+            menu.Closed += (s, e) =>
+            {
+                Action disposeMenu = () =>
+                {
+                    if (ReferenceEquals(_workspaceContextMenu, menu)) _workspaceContextMenu = null;
+                    menu.Dispose();
+                };
+
+                if (IsDisposed || !IsHandleCreated) disposeMenu();
+                else BeginInvoke(disposeMenu);
+            };
+            menu.Show(Cursor.Position);
+        }
+
+        private ContextMenuStrip CreateWorkspaceContextMenu(object clickedItem)
+        {
+            if (IsWorkspaceSelectable(clickedItem) && !_selectedItems.Contains(clickedItem)) _presenter.Select(clickedItem);
+
+            var menu = new ContextMenuStrip();
+            var selectedDeletableItems = _selectedItems.Where(IsDeletableWorkspaceItem).ToArray();
+            var planetary = _presenter.Planetary != null;
+            var deleteItem = new ToolStripMenuItem(selectedDeletableItems.Length > 1 ? "Delete selected parts" : "Delete selected part")
+            {
+                Enabled = selectedDeletableItems.Length > 0 && !planetary,
+                ToolTipText = planetary
+                    ? "Parts cannot be removed while a planetary stage is open."
+                    : selectedDeletableItems.Length == 0
+                        ? "Select a gear, shaft, belt, or chain first."
+                        : "Deleting a gear or shaft also removes every branch driven by it."
+            };
+            deleteItem.Click += (s, e) => RunCommand(_presenter.RemoveSelectedItems);
+            menu.Items.Add(deleteItem);
+
+            var mateTarget = clickedItem as GearComponent ?? _selectedItems.OfType<GearComponent>().LastOrDefault();
+            var mateOptions = mateTarget == null ? new MateOption[0] : MateOption.For(mateTarget).ToArray();
+            if (mateOptions.Length > 0)
+            {
+                menu.Items.Add(new ToolStripSeparator());
+                foreach (var option in mateOptions)
+                {
+                    var item = new ToolStripMenuItem(option.Caption)
+                    {
+                        Enabled = !planetary,
+                        ToolTipText = planetary ? "Parts cannot be added while a planetary stage is open." : string.Empty
+                    };
+                    item.Click += (s, e) => RunCommand(() => option.Action(_presenter, mateTarget));
+                    menu.Items.Add(item);
+                }
+            }
+
+            return menu;
+        }
+
+        private static bool IsWorkspaceSelectable(object item)
+        {
+            return item is GearComponent || item is Shaft || item is TimingBelt || item is RollerChain;
+        }
+
+        private static bool IsDeletableWorkspaceItem(object item)
+        {
+            return IsWorkspaceSelectable(item);
         }
     }
 }

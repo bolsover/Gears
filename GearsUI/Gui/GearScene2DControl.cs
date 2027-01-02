@@ -56,6 +56,8 @@ namespace Bolsover.Gears.Gui
         /// <summary>Raised when the user clicks a gear or shaft. The argument is the picked <see cref="GearComponent"/> or <see cref="Shaft"/>.</summary>
         public event Action<object> ItemPicked;
 
+        public event Action<object> ContextMenuRequested;
+
         /// <summary>Number of parts (gears and shafts) currently drawn.</summary>
         public int PartCount => _parts.Count;
 
@@ -439,6 +441,13 @@ namespace Bolsover.Gears.Gui
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+            if (e.Button == MouseButtons.Right)
+            {
+                var rightClickWorld = ToWorld(e.Location);
+                ContextMenuRequested?.Invoke(PickAtWorld(rightClickWorld.X, rightClickWorld.Y, 6.0 / _scale));
+                return;
+            }
+
             if (!_dragging) return;
             _dragging = false;
             if (_moved || e.Button != MouseButtons.Left) return;

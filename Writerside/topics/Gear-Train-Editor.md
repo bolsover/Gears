@@ -38,3 +38,9 @@ After connecting, the group's speeds follow the input and it becomes part of the
 ## View controls
 
 The toolbar above the 3D view provides **Fit**, **Parts**, **Wireframe**, **Shafts**, and **Animate**. The matching menu commands remain available, and their checked states stay synchronized with the toolbar.
+
+## Workspace context menu
+
+Right-click a part in either the 2D or 3D view to select it and open its context menu. Right-clicking an already-selected part keeps the current multi-selection; right-clicking empty space keeps the selection, which is useful in 3D wireframe mode. The menu can delete all selected gears, shafts, belts, and chains. Deleting a gear or shaft also removes the branches driven by it.
+
+Gear context menus offer compatible mating parts, including meshed gears, racks, crossed helical gears, bevel and hypoid mates, cycloidal mates, and worm wheels where applicable. Timing pulleys offer a belted pulley, and sprockets offer a chained sprocket. Internal gears do not offer rack or crossed-helical mates, herringbone gears do not offer crossed-helical mates, and racks and worm wheels do not offer a mating-part action. Part edits are disabled while a planetary stage is open.

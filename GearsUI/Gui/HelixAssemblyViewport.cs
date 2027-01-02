@@ -76,6 +76,8 @@ namespace Bolsover.Gears.Gui
         private bool _dropInProgress;
         private bool _hasFitted;
         private System.Windows.Point _downPoint;
+        private System.Windows.Point _rightDownPoint;
+        private bool _rightButtonDown;
 
         public HelixAssemblyViewport()
         {
@@ -94,6 +96,8 @@ namespace Bolsover.Gears.Gui
             Viewport.Children.Add(new DefaultLights());
             Viewport.MouseLeftButtonDown += (s, e) => _downPoint = e.GetPosition(Viewport);
             Viewport.MouseLeftButtonUp += HandleMouseUp;
+            Viewport.PreviewMouseRightButtonDown += HandleRightButtonDown;
+            Viewport.PreviewMouseRightButtonUp += HandleRightButtonUp;
             AllowDrop = true;
             DragEnter += HandleDragEnter;
             DragOver += HandleDragOver;
@@ -106,6 +110,8 @@ namespace Bolsover.Gears.Gui
 
         /// <summary>Raised when the user clicks a gear or shaft in solid mode. The argument is the picked <see cref="GearComponent"/> or <see cref="Shaft"/>.</summary>
         public event Action<object> ItemPicked;
+
+        public event Action<object> ContextMenuRequested;
 
         public event EventHandler<ViewportPartDragStartedEventArgs> PartDragStarted;
         public event EventHandler<ViewportPartDragEventArgs> PartDragOver;
@@ -453,6 +459,36 @@ namespace Bolsover.Gears.Gui
             {
                 // Picking is a convenience; ignore failures from a viewport that is not ready.
             }
+        }
+
+        private void HandleRightButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            _rightDownPoint = e.GetPosition(Viewport);
+            _rightButtonDown = true;
+        }
+
+        private void HandleRightButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (!_rightButtonDown) return;
+            _rightButtonDown = false;
+            var position = e.GetPosition(Viewport);
+            if ((position - _rightDownPoint).Length > 3.0) return;
+
+            object tag = null;
+            try
+            {
+                var hits = Viewport3DHelper.FindHits(Viewport.Viewport, position);
+                foreach (var hit in hits)
+                {
+                    if (hit.Model != null && _modelTags.TryGetValue(hit.Model, out tag)) break;
+                }
+            }
+            catch
+            {
+                // Picking is a convenience; ignore failures from a viewport that is not ready.
+            }
+
+            Viewport.Dispatcher.BeginInvoke(new Action(() => ContextMenuRequested?.Invoke(tag)));
         }
     }
 }

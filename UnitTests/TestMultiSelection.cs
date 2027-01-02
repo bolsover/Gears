@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Bolsover.Gears.Gui.Presenters;
 using Bolsover.Gears.Gui.Views;
 using Bolsover.Gears.Model.Assemblies;
@@ -16,6 +17,7 @@ namespace UnitTests
             public object Properties;
             public object SelectionShown;
             public List<object> SceneSelectedItems = new List<object>();
+            public int SceneUpdateCount;
             public string Message;
             public bool IsError;
 
@@ -28,6 +30,7 @@ namespace UnitTests
 
             public void ShowScene(AssemblyScene scene, IReadOnlyCollection<object> selectedItems, ISet<GearComponent> hiddenGears)
             {
+                SceneUpdateCount++;
                 SceneSelectedItems = new List<object>(selectedItems);
             }
 
@@ -183,6 +186,22 @@ namespace UnitTests
             CollectionAssert.AreEqual(new object[] { _first }, _presenter.SelectedItems);
             Assert.AreSame(_first, _presenter.Selected);
             CollectionAssert.AreEqual(new object[] { _first }, _view.SceneSelectedItems);
+        }
+
+        [Test]
+        public void TestRemoveSelectedItems_RemovesOverlappingBranchesAndRefreshesOnce()
+        {
+            _presenter.ToggleSelection(_first);
+            _presenter.ToggleSelection(_second);
+            var sceneUpdates = _view.SceneUpdateCount;
+
+            _presenter.RemoveSelectedItems();
+
+            Assert.AreEqual(1, _presenter.Assembly.Shafts.Count, "Deleting the driver removes the selected driven branch but keeps the empty input shaft.");
+            Assert.AreEqual(0, _presenter.Assembly.Components.Count());
+            Assert.AreEqual(0, _presenter.Assembly.Relations.Count);
+            Assert.AreEqual(0, _presenter.SelectedItems.Count, "Removed parts are pruned from the selection.");
+            Assert.AreEqual(sceneUpdates + 1, _view.SceneUpdateCount, "The batch delete refreshes the scene once.");
         }
 
         [Test]

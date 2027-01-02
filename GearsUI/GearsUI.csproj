@@ -175,6 +175,7 @@
     <Compile Include="Gui\DragDrop\DropLocation.cs" />
     <Compile Include="Gui\DragDrop\DropOption.cs" />
     <Compile Include="Gui\DragDrop\PartDropController.cs" />
+    <Compile Include="Gui\Presenters\MateOption.cs" />
     <Compile Include="Gui\HelixAssemblyViewport.cs">
       <SubType>UserControl</SubType>
     </Compile>

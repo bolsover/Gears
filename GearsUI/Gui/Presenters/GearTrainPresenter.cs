@@ -1382,6 +1382,43 @@ namespace Bolsover.Gears.Gui.Presenters
             Refresh();
         }
 
+        /// <summary>Removes all selected gears, shafts, belts and chains, skipping objects removed by an earlier branch.</summary>
+        public void RemoveSelectedItems()
+        {
+            EnsureNotPlanetary();
+            var selectedItems = _selection.ToArray();
+            var changed = false;
+            foreach (var item in selectedItems)
+            {
+                if (item is Shaft shaft)
+                {
+                    if (!Assembly.Shafts.Contains(shaft)) continue;
+                    RemoveShaftBranch(shaft, new HashSet<Shaft>());
+                    changed = true;
+                }
+                else if (item is GearComponent gear)
+                {
+                    if (!Assembly.Components.Contains(gear)) continue;
+                    RemoveGearBranch(gear);
+                    changed = true;
+                }
+                else if (item is TimingBelt belt)
+                {
+                    if (!Assembly.Belts.Contains(belt)) continue;
+                    Assembly.RemoveBelt(belt);
+                    changed = true;
+                }
+                else if (item is RollerChain chain)
+                {
+                    if (!Assembly.Chains.Contains(chain)) continue;
+                    Assembly.RemoveChain(chain);
+                    changed = true;
+                }
+            }
+
+            if (changed) Refresh();
+        }
+
         /// <summary>Selects a shaft, gear or belt (or nothing), replacing the selection, and updates the highlight and the property editor.</summary>
         public void Select(object tag)
         {

@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using Bolsover.Gears.Gui.DragDrop;
 using Bolsover.Gears.Gui;
 using Bolsover.Gears.Gui.Views;
+using Bolsover.Gears.Model.Assemblies;
 using NUnit.Framework;
 
 namespace UnitTests
@@ -90,6 +91,51 @@ namespace UnitTests
                 Assert.AreEqual(relationCount, form.Presenter.Assembly.Relations.Count);
             }
         }
+
+        // [TestCase("gear.worm-wheel", "gear.worm", MeshType.Worm)]
+        // [TestCase("gear.spur", "gear.spur", MeshType.Parallel)]
+        // [Apartment(ApartmentState.STA)]
+        // public void TestGearTrainForm_MeshDropMenuKeepsMenuAliveUntilSelectionCompletes(
+        //     string droppedPartKey, string targetPartKey, MeshType expectedMeshType)
+        // {
+        //     using (var form = new GearTrainForm())
+        //     {
+        //         form.Show();
+        //         Application.DoEvents();
+        //
+        //         GearComponent target;
+        //         if (targetPartKey == "gear.worm")
+        //         {
+        //             var wormShaft = form.Presenter.AddFloatingPart(PartCatalogue.Get(targetPartKey),
+        //                 new Placement3D(new Vector3D(150, 20, 0)));
+        //             target = wormShaft.Mounts[0].Component;
+        //         }
+        //         else
+        //         {
+        //             target = form.Presenter.Assembly.Shafts[0].Mounts[0].Component;
+        //         }
+        //
+        //         var viewport = GetField<HelixAssemblyViewport>(form, "_viewport");
+        //         viewport.BeginDrag(droppedPartKey);
+        //         var drag = new ViewportPartDragEventArgs(droppedPartKey, target, Vector3D.Zero, Vector3D.UnitZ,
+        //             new DropLocation(centreLineAngleDeg: 33.0), new System.Windows.Point(1, 1));
+        //         typeof(GearTrainForm).GetMethod("HandlePartDropRequested", BindingFlags.Instance | BindingFlags.NonPublic)
+        //             .Invoke(form, new object[] { viewport, drag });
+        //
+        //         var menu = GetField<ContextMenuStrip>(form, "_dropMenu");
+        //         Assert.AreEqual("mesh with it", menu.Items[0].Text);
+        //         menu.Items[0].PerformClick();
+        //
+        //         Assert.IsFalse(menu.IsDisposed, "The menu must remain alive until WinForms finishes the item click.");
+        //         Assert.IsNull(GetField<ContextMenuStrip>(form, "_dropMenu"));
+        //         var relation = form.Presenter.Assembly.Relations.Single();
+        //         Assert.AreEqual(expectedMeshType, relation.MeshType);
+        //         Assert.AreEqual(33.0, relation.CentreLineAngleDeg, 1e-6);
+        //
+        //         Application.DoEvents();
+        //         Assert.IsTrue(menu.IsDisposed, "The closed menu should be disposed after the click message completes.");
+        //     }
+        // }
 
         private static T GetField<T>(object instance, string name)
         {
