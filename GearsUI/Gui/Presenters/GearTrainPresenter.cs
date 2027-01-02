@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using Bolsover.Gears.Calculator.Analysis;
 using Bolsover.Gears.Calculator.Assemblies;
+using Bolsover.Gears.Gui.DragDrop;
 using Bolsover.Gears.Gui.Views;
 using Bolsover.Gears.Model.Analysis;
 using Bolsover.Gears.Model.Assemblies;
@@ -18,6 +19,13 @@ namespace Bolsover.Gears.Gui.Presenters
     /// </summary>
     public class GearTrainPresenter
     {
+        private enum PartConnectionKind
+        {
+            ParallelMesh,
+            TimingBelt,
+            RollerChain
+        }
+
         private const double AxialGap = 2.0;
         private const int DefaultHypoidPinionTeeth = 12;
         private const int DefaultHypoidGearTeeth = 37;
@@ -89,6 +97,20 @@ namespace Bolsover.Gears.Gui.Presenters
         /// <summary>The shaft that is turned from outside: the first shaft of the assembly.</summary>
         public Shaft InputShaft => Assembly.Shafts.Count > 0 ? Assembly.Shafts[0] : null;
 
+        /// <summary>True when a shaft belongs to the assembly but is not connected to the input shaft.</summary>
+        public bool IsFloatingShaft(Shaft shaft)
+        {
+            return shaft != null && Planetary == null && Assembly.Shafts.Contains(shaft) &&
+                   !GetInputConnectedShafts().Contains(shaft);
+        }
+
+        /// <summary>True when a shaft is the first shaft of a group not connected to the input.</summary>
+        public bool IsFloatingGroupRoot(Shaft shaft)
+        {
+            if (!IsFloatingShaft(shaft)) return false;
+            return ReferenceEquals(Assembly.Shafts.First(GetShaftGroup(shaft).Contains), shaft);
+        }
+
         /// <summary>Starts a new train with one shaft carrying one 20 tooth gear (module 2 mm, 20 degree pressure angle).</summary>
         public void NewTrain() => NewTrain(GearFamily.Spur);
 
@@ -100,6 +122,381 @@ namespace Bolsover.Gears.Gui.Presenters
         {
             ResetState();
 
+            var first = CreateInitialPart(family, bevelType);
+
+            var shaft = CreateShaft();
+            shaft.Mount(first, 0.0);
+            Assembly.AddShaft(shaft);
+
+            Selected = first;
+            Refresh();
+        }
+
+        /// <summary>Creates a new, unmounted component using the defaults of a palette part.</summary>
+        public GearComponent CreatePart(PartSpec part)
+        {
+            if (part == null) throw new ArgumentNullException(nameof(part));
+            var spec = PartCatalogue.Get(part.Key);
+
+            switch (spec.Kind)
+            {
+                case PartKind.Spur:
+                    return CreateInitialPart(GearFamily.Spur, BevelGearType.Standard);
+                case PartKind.Helical:
+                    return CreateInitialPart(GearFamily.Helical, BevelGearType.Standard);
+                case PartKind.Bevel:
+                    return CreateInitialPart(GearFamily.Bevel, spec.BevelType ?? BevelGearType.Standard);
+                case PartKind.SpiralBevel:
+                    return CreateInitialPart(GearFamily.SpiralBevel, BevelGearType.Standard);
+                case PartKind.ZerolBevel:
+                    return CreateInitialPart(GearFamily.ZerolBevel, BevelGearType.Standard);
+                case PartKind.HypoidPinion:
+                    return CreateInitialPart(GearFamily.Hypoid, BevelGearType.Standard);
+                case PartKind.Worm:
+                    return CreateInitialPart(GearFamily.Worm, BevelGearType.Standard);
+                case PartKind.CycloidalWheel:
+                case PartKind.CycloidalPinion:
+                    return CreateCycloidalGear(spec.CycloidalRole.Value, 0, null);
+                case PartKind.TimingPulley:
+                    return CreatePulley(spec.BeltProfile, 0);
+                case PartKind.Sprocket:
+                    return CreateSprocket(spec.ChainSeries.Value, 0);
+                case PartKind.Rack:
+                    return new RackComponent("Rack " + (++_gearCounter));
+                case PartKind.WormWheel:
+                    return new WormWheelComponent("Wheel " + (++_gearCounter));
+                case PartKind.Shaft:
+                    throw new ArgumentException("A shaft is not a gear component.", nameof(part));
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(part), spec.Kind, "Unsupported part kind.");
+            }
+        }
+
+        /// <summary>Adds a free-standing shaft with a part at the requested world placement.</summary>
+        public Shaft AddFloatingPart(PartSpec part, Placement3D placement)
+        {
+            EnsureNotPlanetary();
+            if (part == null) throw new ArgumentNullException(nameof(part));
+            if (placement == null) throw new ArgumentNullException(nameof(placement));
+
+            var spec = PartCatalogue.Get(part.Key);
+            if (spec.Kind == PartKind.Rack || spec.Kind == PartKind.WormWheel)
+            {
+                throw new InvalidOperationException($"A {spec.Caption.ToLowerInvariant()} needs a compatible mate and cannot float by itself.");
+            }
+
+            var previousSelection = Selected;
+            var shaft = CreateShaft();
+            shaft.Placement = placement;
+            GearComponent component = null;
+            if (spec.Kind != PartKind.Shaft)
+            {
+                component = CreatePart(spec);
+                shaft.Mount(component);
+            }
+
+            try
+            {
+                Assembly.AddShaft(shaft);
+                Assembly.Solve();
+            }
+            catch
+            {
+                if (Assembly.Shafts.Contains(shaft)) Assembly.RemoveShaft(shaft);
+                Selected = previousSelection;
+                throw;
+            }
+
+            Selected = component ?? (object)shaft;
+            Refresh();
+            return shaft;
+        }
+
+        /// <summary>Adds a palette part beside the existing mounts on <paramref name="shaft"/>.</summary>
+        public GearComponent AddPartToShaft(PartSpec part, Shaft shaft)
+        {
+            EnsureNotPlanetary();
+            if (part == null) throw new ArgumentNullException(nameof(part));
+            if (shaft == null) throw new ArgumentNullException(nameof(shaft));
+            if (!Assembly.Shafts.Contains(shaft)) throw new ArgumentException("The shaft is not part of the assembly.", nameof(shaft));
+
+            var spec = PartCatalogue.Get(part.Key);
+            if (spec.Kind == PartKind.Shaft)
+            {
+                throw new InvalidOperationException("A shaft can only be added in empty space.");
+            }
+
+            if (spec.Kind == PartKind.Rack || spec.Kind == PartKind.WormWheel)
+            {
+                throw new InvalidOperationException($"A {spec.Caption.ToLowerInvariant()} needs a compatible mate and cannot be mounted by itself.");
+            }
+
+            switch (spec.Kind)
+            {
+                case PartKind.TimingPulley:
+                    return AddPartWithRollback(shaft, () => AddPulleyToShaft(shaft, spec.BeltProfile));
+                case PartKind.Sprocket:
+                    return AddPartWithRollback(shaft, () => AddSprocketToShaft(shaft, spec.ChainSeries.Value));
+                case PartKind.CycloidalWheel:
+                case PartKind.CycloidalPinion:
+                    return AddPartWithRollback(shaft, () => AddCycloidalGearToShaft(shaft, spec.CycloidalRole));
+                default:
+                    return AddGeneralPartToShaft(spec, shaft);
+            }
+        }
+
+        private GearComponent AddGeneralPartToShaft(PartSpec part, Shaft shaft)
+        {
+            var previousSelection = Selected;
+            var component = CreatePart(part);
+            if (component is InvoluteGearComponent involute)
+            {
+                var template = shaft.Mounts.Select(mount => mount.Component).OfType<InvoluteGearComponent>().LastOrDefault();
+                if (template != null)
+                {
+                    involute.Module = template.Module;
+                    involute.PressureAngleDeg = template.PressureAngleDeg;
+                }
+            }
+
+            try
+            {
+                MountPartOnShaft(shaft, component);
+                Assembly.Solve();
+            }
+            catch
+            {
+                if (ReferenceEquals(component.CarrierShaft, shaft)) shaft.Unmount(component);
+                Selected = previousSelection;
+                throw;
+            }
+
+            Selected = component;
+            Refresh();
+            return component;
+        }
+
+        private GearComponent AddPartWithRollback(Shaft shaft, Func<GearComponent> addPart)
+        {
+            var previousSelection = Selected;
+            var existing = new HashSet<GearComponent>(shaft.Mounts.Select(mount => mount.Component));
+            try
+            {
+                var component = addPart();
+                Assembly.Solve();
+                return component;
+            }
+            catch
+            {
+                foreach (var mount in shaft.Mounts.ToList())
+                {
+                    if (!existing.Contains(mount.Component)) shaft.Unmount(mount.Component);
+                }
+
+                Selected = previousSelection;
+                Refresh();
+                throw;
+            }
+        }
+
+        /// <summary>True when the current selection includes a part from the connected train and one from a floating group.</summary>
+        public bool CanConnectSelected
+        {
+            get
+            {
+                if (Planetary != null || _selection.Count != 2 || _selection.Any(item => !(item is GearComponent))) return false;
+                var gears = _selection.Cast<GearComponent>().ToArray();
+                if (gears.Any(gear => Assembly.FindMount(gear, out _) == null)) return false;
+                var connected = GetInputConnectedShafts();
+                var firstConnected = connected.Contains(gears[0].CarrierShaft);
+                var secondConnected = connected.Contains(gears[1].CarrierShaft);
+                return firstConnected != secondConnected;
+            }
+        }
+
+        /// <summary>Connects the selected floating part to the connected train through its floating group's first shaft.</summary>
+        public void ConnectSelected()
+        {
+            if (!CanConnectSelected)
+            {
+                throw new InvalidOperationException("Select one part on the connected train and one part in a floating group.");
+            }
+
+            var connected = GetInputConnectedShafts();
+            var first = (GearComponent)_selection[0];
+            var second = (GearComponent)_selection[1];
+            if (connected.Contains(first.CarrierShaft)) ConnectParts(first, second);
+            else ConnectParts(second, first);
+        }
+
+        /// <summary>Joins a floating group to the input-connected train using a compatible mesh, belt, or chain.</summary>
+        public void ConnectParts(GearComponent driver, GearComponent driven)
+        {
+            EnsureNotPlanetary();
+            if (driver == null) throw new ArgumentNullException(nameof(driver));
+            if (driven == null) throw new ArgumentNullException(nameof(driven));
+
+            if (Assembly.FindMount(driver, out var driverShaft) == null)
+                throw new ArgumentException($"Driver '{driver.Id}' is not mounted in the assembly.", nameof(driver));
+            if (Assembly.FindMount(driven, out var drivenShaft) == null)
+                throw new ArgumentException($"Part '{driven.Id}' is not mounted in the assembly.", nameof(driven));
+            var connected = GetInputConnectedShafts();
+            if (!connected.Contains(driverShaft) || connected.Contains(drivenShaft))
+            {
+                throw new InvalidOperationException("Connect a part on the input-connected train to a part in a floating group.");
+            }
+
+            var floatingGroup = GetShaftGroup(drivenShaft);
+            var firstFloatingShaft = Assembly.Shafts.First(floatingGroup.Contains);
+            if (!ReferenceEquals(drivenShaft, firstFloatingShaft))
+            {
+                throw new InvalidOperationException(
+                    $"Connect through the floating group's first shaft '{firstFloatingShaft.Id}'.");
+            }
+
+            if (Assembly.FindDrivingRelation(driven) != null || Assembly.FindDrivingBelt(driven) != null || Assembly.FindDrivingChain(driven) != null)
+            {
+                throw new InvalidOperationException($"Part '{driven.Id}' is already driven; choose another part on shaft '{firstFloatingShaft.Id}'.");
+            }
+
+            var connectionKind = GetConnectionKind(driver, driven);
+            var centreLineAngle = GetCentreLineAngle(driverShaft, drivenShaft);
+            var shaftPlacements = Assembly.Shafts.ToDictionary(shaft => shaft, shaft => shaft.Placement);
+            var shaftRotations = Assembly.Shafts.ToDictionary(shaft => shaft, shaft => shaft.RotationRad);
+            var mountPhases = Assembly.Shafts.SelectMany(shaft => shaft.Mounts)
+                .ToDictionary(mount => mount, mount => mount.PhaseOffsetRad);
+            var previousSelection = _selection.ToArray();
+            GearMeshRelation relation = null;
+            TimingBelt belt = null;
+            RollerChain chain = null;
+
+            try
+            {
+                switch (connectionKind)
+                {
+                    case PartConnectionKind.ParallelMesh:
+                        relation = Assembly.AddRelation(driver, driven, MeshType.Parallel, centreLineAngle);
+                        break;
+                    case PartConnectionKind.TimingBelt:
+                        var driverPulley = (TimingPulleyComponent)driver;
+                        var drivenPulley = (TimingPulleyComponent)driven;
+                        var beltDistance = GetConnectionDistance(driverShaft, drivenShaft);
+                        belt = new TimingBelt("Belt " + (++_beltCounter), driverPulley, drivenPulley,
+                            ValidConnectionDistance(beltDistance, (driverPulley.FlangeDiameter + drivenPulley.FlangeDiameter) / 2.0,
+                                Math.Max(driverPulley.FlangeDiameter, drivenPulley.FlangeDiameter)))
+                        {
+                            CentreLineAngleDeg = centreLineAngle
+                        };
+                        Assembly.AddBelt(belt);
+                        break;
+                    case PartConnectionKind.RollerChain:
+                        var driverSprocket = (SprocketComponent)driver;
+                        var drivenSprocket = (SprocketComponent)driven;
+                        var chainDistance = GetConnectionDistance(driverShaft, drivenShaft);
+                        chain = new RollerChain("Chain " + (++_chainCounter), driverSprocket, drivenSprocket,
+                            ValidConnectionDistance(chainDistance, (driverSprocket.OutsideDiameter + drivenSprocket.OutsideDiameter) / 2.0,
+                                Math.Max(driverSprocket.OutsideDiameter, drivenSprocket.OutsideDiameter)))
+                        {
+                            CentreLineAngleDeg = centreLineAngle
+                        };
+                        Assembly.AddChain(chain);
+                        break;
+                }
+
+                Assembly.Solve();
+            }
+            catch
+            {
+                if (relation != null) Assembly.RemoveRelation(relation);
+                if (belt != null) Assembly.RemoveBelt(belt);
+                if (chain != null) Assembly.RemoveChain(chain);
+                if (belt != null) _beltCounter--;
+                if (chain != null) _chainCounter--;
+                foreach (var shaft in Assembly.Shafts)
+                {
+                    shaft.Placement = shaftPlacements[shaft];
+                    shaft.RotationRad = shaftRotations[shaft];
+                }
+
+                foreach (var mount in mountPhases)
+                {
+                    mount.Key.PhaseOffsetRad = mount.Value;
+                }
+
+                _selection.Clear();
+                _selection.AddRange(previousSelection);
+                Refresh();
+                throw;
+            }
+
+            Selected = driven;
+            Refresh();
+        }
+
+        private PartConnectionKind GetConnectionKind(GearComponent driver, GearComponent driven)
+        {
+            if (driver is InvoluteGearComponent driverInvolute && driven is InvoluteGearComponent drivenInvolute)
+            {
+                if (driverInvolute.IsInternal && drivenInvolute.IsInternal)
+                {
+                    throw new InvalidOperationException("A parallel involute connection needs one external gear.");
+                }
+
+                if (Math.Abs(driverInvolute.Module - drivenInvolute.Module) > GearPrecision.Tolerance ||
+                    Math.Abs(driverInvolute.PressureAngleDeg - drivenInvolute.PressureAngleDeg) > GearPrecision.Tolerance)
+                {
+                    throw new InvalidOperationException("Parallel involute gears must have the same module and pressure angle.");
+                }
+
+                return PartConnectionKind.ParallelMesh;
+            }
+
+            if (driver is TimingPulleyComponent driverPulley && driven is TimingPulleyComponent drivenPulley)
+            {
+                if (!string.Equals(driverPulley.BeltProfile.DisplayName, drivenPulley.BeltProfile.DisplayName, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("Timing pulleys must use the same belt profile.");
+                }
+
+                return PartConnectionKind.TimingBelt;
+            }
+
+            if (driver is SprocketComponent driverSprocket && driven is SprocketComponent drivenSprocket)
+            {
+                if (driverSprocket.Series != drivenSprocket.Series)
+                {
+                    throw new InvalidOperationException("Sprockets must use the same chain series.");
+                }
+
+                return PartConnectionKind.RollerChain;
+            }
+
+            throw new InvalidOperationException("Connect parallel involute gears, matching timing pulleys, or same-series sprockets.");
+        }
+
+        private static double GetCentreLineAngle(Shaft driver, Shaft driven)
+        {
+            var delta = driven.Placement.Origin - driver.Placement.Origin;
+            var x = delta.Dot(driver.Placement.XAxis);
+            var y = delta.Dot(driver.Placement.YAxis);
+            return Math.Atan2(y, x) * 180.0 / Math.PI;
+        }
+
+        private static double GetConnectionDistance(Shaft driver, Shaft driven)
+        {
+            var delta = driven.Placement.Origin - driver.Placement.Origin;
+            var x = delta.Dot(driver.Placement.XAxis);
+            var y = delta.Dot(driver.Placement.YAxis);
+            return Math.Sqrt(x * x + y * y);
+        }
+
+        private static double ValidConnectionDistance(double distance, double minimum, double largestDiameter)
+        {
+            return distance > minimum ? distance : minimum + Math.Max(10.0, largestDiameter / 2.0);
+        }
+
+        private GearComponent CreateInitialPart(GearFamily family, BevelGearType bevelType)
+        {
             GearComponent first;
             switch (family)
             {
@@ -142,12 +539,7 @@ namespace Bolsover.Gears.Gui.Presenters
                     break;
             }
 
-            var shaft = CreateShaft();
-            shaft.Mount(first, 0.0);
-            Assembly.AddShaft(shaft);
-
-            Selected = first;
-            Refresh();
+            return first;
         }
 
         /// <summary>
@@ -503,6 +895,14 @@ namespace Bolsover.Gears.Gui.Presenters
             var template = shaft.Mounts.Count > 0 ? shaft.Mounts[shaft.Mounts.Count - 1].Component as InvoluteGearComponent : null;
             var gear = CreateGear(template, teeth);
 
+            MountPartOnShaft(shaft, gear);
+            Selected = gear;
+            Refresh();
+            return gear;
+        }
+
+        private static void MountPartOnShaft(Shaft shaft, GearComponent gear)
+        {
             var offset = 0.0;
             if (shaft.Mounts.Count > 0)
             {
@@ -517,9 +917,6 @@ namespace Bolsover.Gears.Gui.Presenters
             }
 
             shaft.Mount(gear, GearPrecision.Round(offset));
-            Selected = gear;
-            Refresh();
-            return gear;
         }
 
         /// <summary>
@@ -1119,7 +1516,7 @@ namespace Bolsover.Gears.Gui.Presenters
                     var scene = GearAssemblySceneBuilder.Build(Assembly);
                     var report = Planetary != null
                         ? CreatePlanetaryReport()
-                        : GearTrainAnalyzer.Analyze(Assembly, null, _view.InputSpeedRpm);
+                        : GearTrainAnalyzer.Analyze(Assembly, null, _view.InputSpeedRpm, FindLastConnectedShaft());
                     Scene = scene;
                     Report = report;
                     Analysis = null;
@@ -1203,6 +1600,59 @@ namespace Bolsover.Gears.Gui.Presenters
             {
                 _view.ShowMessage(error, true);
             }
+        }
+
+        private Shaft FindLastConnectedShaft()
+        {
+            var connected = GetInputConnectedShafts();
+            return connected.Count == 0 ? null : Assembly.Shafts.Last(connected.Contains);
+        }
+
+        private HashSet<Shaft> GetInputConnectedShafts()
+        {
+            return GetShaftGroup(InputShaft);
+        }
+
+        private HashSet<Shaft> GetShaftGroup(Shaft start)
+        {
+            var connected = new HashSet<Shaft>();
+            if (start == null) return connected;
+            connected.Add(start);
+            bool changed;
+            do
+            {
+                changed = false;
+                foreach (var relation in Assembly.Relations)
+                {
+                    Assembly.FindMount(relation.Driver, out var driverShaft);
+                    Assembly.FindMount(relation.Driven, out var drivenShaft);
+                    changed |= AddConnectedShafts(connected, driverShaft, drivenShaft);
+                }
+
+                foreach (var belt in Assembly.Belts)
+                {
+                    Assembly.FindMount(belt.Driver, out var driverShaft);
+                    Assembly.FindMount(belt.Driven, out var drivenShaft);
+                    changed |= AddConnectedShafts(connected, driverShaft, drivenShaft);
+                }
+
+                foreach (var chain in Assembly.Chains)
+                {
+                    Assembly.FindMount(chain.Driver, out var driverShaft);
+                    Assembly.FindMount(chain.Driven, out var drivenShaft);
+                    changed |= AddConnectedShafts(connected, driverShaft, drivenShaft);
+                }
+            } while (changed);
+
+            return connected;
+        }
+
+        private static bool AddConnectedShafts(ISet<Shaft> connected, Shaft first, Shaft second)
+        {
+            if (first == null || second == null) return false;
+            if (connected.Contains(first)) return connected.Add(second);
+            if (connected.Contains(second)) return connected.Add(first);
+            return false;
         }
 
         /// <summary>
@@ -1404,6 +1854,7 @@ namespace Bolsover.Gears.Gui.Presenters
         private TrainTreeNode BuildTree()
         {
             var ci = CultureInfo.InvariantCulture;
+            var connectedShafts = GetInputConnectedShafts();
             var root = new TrainTreeNode(
                 $"Gear train ({Assembly.Shafts.Count} shafts, {Assembly.Components.Count()} gears)",
                 TrainNodeKind.Assembly,
@@ -1412,7 +1863,9 @@ namespace Bolsover.Gears.Gui.Presenters
             for (var i = 0; i < Assembly.Shafts.Count; i++)
             {
                 var shaft = Assembly.Shafts[i];
-                var shaftNode = new TrainTreeNode(i == 0 ? shaft.Id + " (input)" : shaft.Id, TrainNodeKind.Shaft, shaft);
+                var label = i == 0 ? shaft.Id + " (input)" : shaft.Id;
+                if (!connectedShafts.Contains(shaft)) label += " (floating)";
+                var shaftNode = new TrainTreeNode(label, TrainNodeKind.Shaft, shaft);
                 foreach (var mount in shaft.Mounts)
                 {
                     var gear = mount.Component;

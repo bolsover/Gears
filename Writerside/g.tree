@@ -7,6 +7,7 @@
                  start-page="Gears-Overview.md">
 
     <toc-element topic="Gears-Overview.md">
+        <toc-element topic="Gear-Train-Editor.md"/>
         <toc-element topic="Symbols.md"/>
         <toc-element topic="Involute-Spur-Gears.md"/>
         <toc-element topic="Helical-Gears.md"/>

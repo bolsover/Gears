@@ -355,6 +355,13 @@ namespace Bolsover.Gears.Model.Assemblies
 
                 if (!progressed && pending.Count == 0)
                 {
+                    var seed = FindUnplacedRoot(pending, pendingBelts, pendingChains, placed);
+                    if (seed != null)
+                    {
+                        placed.Add(seed);
+                        continue;
+                    }
+
                     if (pendingBelts.Count == 0)
                     {
                         var firstChain = pendingChains[0];
@@ -369,12 +376,55 @@ namespace Bolsover.Gears.Model.Assemblies
 
                 if (!progressed)
                 {
+                    var seed = FindUnplacedRoot(pending, pendingBelts, pendingChains, placed);
+                    if (seed != null)
+                    {
+                        placed.Add(seed);
+                        continue;
+                    }
+
                     var first = pending[0];
                     throw new InvalidOperationException(
                         $"Cannot place the driven gear '{first.Driven.Id}': the shaft carrying its driver '{first.Driver.Id}' " +
                         "is not connected to the first shaft of the assembly through earlier relations.");
                 }
             }
+        }
+
+        private Shaft FindUnplacedRoot(
+            IEnumerable<GearMeshRelation> pending,
+            IEnumerable<TimingBelt> pendingBelts,
+            IEnumerable<RollerChain> pendingChains,
+            ISet<Shaft> placed)
+        {
+            var candidateSources = new HashSet<Shaft>();
+            var pendingTargets = new HashSet<Shaft>();
+
+            foreach (var relation in pending)
+            {
+                FindMount(relation.Driver, out var driverShaft);
+                FindMount(relation.Driven, out var drivenShaft);
+                if (driverShaft != null) candidateSources.Add(driverShaft);
+                if (drivenShaft != null) pendingTargets.Add(drivenShaft);
+            }
+
+            foreach (var belt in pendingBelts)
+            {
+                FindMount(belt.Driver, out var driverShaft);
+                FindMount(belt.Driven, out var drivenShaft);
+                if (driverShaft != null) candidateSources.Add(driverShaft);
+                if (drivenShaft != null) pendingTargets.Add(drivenShaft);
+            }
+
+            foreach (var chain in pendingChains)
+            {
+                FindMount(chain.Driver, out var driverShaft);
+                FindMount(chain.Driven, out var drivenShaft);
+                if (driverShaft != null) candidateSources.Add(driverShaft);
+                if (drivenShaft != null) pendingTargets.Add(drivenShaft);
+            }
+
+            return candidateSources.FirstOrDefault(shaft => !placed.Contains(shaft) && !pendingTargets.Contains(shaft));
         }
 
         /// <summary>

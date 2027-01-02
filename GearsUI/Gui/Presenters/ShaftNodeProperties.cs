@@ -70,7 +70,51 @@ namespace Bolsover.Gears.Gui.Presenters
         }
 
         [Category("Position")]
+        [DisplayName("Floating position editable")]
+        [ReadOnly(true)]
+        [Description("Only the first shaft of a floating group can move the group; connected shafts are solved from their relations.")]
+        public bool FloatingPositionEditable => _presenter.IsFloatingGroupRoot(_shaft);
+
+        [Category("Position")]
+        [DisplayName("Origin X (mm)")]
+        [Description("Edit the world X coordinate of the first shaft in a floating group.")]
+        public double OriginX
+        {
+            get => _shaft.Placement.Origin.X;
+            set => SetFloatingOrigin(new Vector3D(value, _shaft.Placement.Origin.Y, _shaft.Placement.Origin.Z));
+        }
+
+        [Category("Position")]
+        [DisplayName("Origin Y (mm)")]
+        [Description("Edit the world Y coordinate of the first shaft in a floating group.")]
+        public double OriginY
+        {
+            get => _shaft.Placement.Origin.Y;
+            set => SetFloatingOrigin(new Vector3D(_shaft.Placement.Origin.X, value, _shaft.Placement.Origin.Z));
+        }
+
+        [Category("Position")]
+        [DisplayName("Origin Z (mm)")]
+        [Description("Edit the world Z coordinate of the first shaft in a floating group.")]
+        public double OriginZ
+        {
+            get => _shaft.Placement.Origin.Z;
+            set => SetFloatingOrigin(new Vector3D(_shaft.Placement.Origin.X, _shaft.Placement.Origin.Y, value));
+        }
+
+        [Category("Position")]
         [DisplayName("Origin (mm)")]
         public string Origin => _shaft.Placement.Origin.ToString();
+
+        private void SetFloatingOrigin(Vector3D origin)
+        {
+            if (!_presenter.IsFloatingGroupRoot(_shaft))
+            {
+                throw new InvalidOperationException("Only the first shaft of a floating group can be repositioned.");
+            }
+
+            var placement = _shaft.Placement;
+            _shaft.Placement = new Placement3D(origin, placement.ZAxis, placement.XAxis);
+        }
     }
 }

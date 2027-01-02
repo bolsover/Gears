@@ -158,9 +158,12 @@
     <Compile Include="NewtonRaphsonTest.cs" />
     <Compile Include="TestCalculationReport.cs" />
     <Compile Include="TestGearAssembly.cs" />
+    <Compile Include="TestFloatingGroups.cs" />
+    <Compile Include="TestPartDropController.cs" />
     <Compile Include="TestGearPairDesigner.cs" />
     <Compile Include="TestIso6336Calculator.cs" />
     <Compile Include="TestMaterialLibrary.cs" />
+    <Compile Include="TestPartPaletteControl.cs" />
     <Compile Include="TestPowerFlow.cs" />
     <Compile Include="TestRootFillet.cs" />
     <Compile Include="TestGearTrain.cs" />

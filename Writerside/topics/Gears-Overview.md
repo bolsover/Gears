@@ -10,6 +10,8 @@ All dimensions are in millimetres and all angles in degrees unless a topic state
 The formulae follow the calculators in the `Gears` library, so the tables in these topics are the same
 quantities that the gear editor and the assembly viewer show.
 
+For the interactive workflow, see [Building a gear train in the editor](Gear-Train-Editor.md).
+
 ## Component families
 
 | Family | Components | Topic |

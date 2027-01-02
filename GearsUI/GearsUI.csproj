@@ -172,6 +172,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Globals.cs" />
+    <Compile Include="Gui\DragDrop\DropLocation.cs" />
+    <Compile Include="Gui\DragDrop\DropOption.cs" />
+    <Compile Include="Gui\DragDrop\PartDropController.cs" />
     <Compile Include="Gui\HelixAssemblyViewport.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -179,6 +182,12 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Gui\HelixMeshAdapter.cs" />
+    <Compile Include="Gui\DragDrop\PartSpec.cs" />
+    <Compile Include="Gui\DragDrop\PartCatalogue.cs" />
+    <Compile Include="Gui\PartIconFactory.cs" />
+    <Compile Include="Gui\PartPaletteControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Gui\Presenters\CustomMaterialCollectionEditor.cs" />
         <Compile Include="Gui\Presenters\DesignCaseNodeProperties.cs" />
     <Compile Include="Gui\Presenters\GearTrainPresenter.cs" />

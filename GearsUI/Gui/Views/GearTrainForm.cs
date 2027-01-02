@@ -10,6 +10,7 @@ using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 using System.Windows.Forms.Integration;
+using Bolsover.Gears.Gui.DragDrop;
 using Bolsover.Gears.Calculator;
 using Bolsover.Gears.Calculator.Alibre;
 using Bolsover.Gears.Calculator.Analysis;
@@ -28,12 +29,14 @@ namespace Bolsover.Gears.Gui.Views
     public sealed class GearTrainForm : Form, IGearTrainView, IStrengthGearTrainView
     {
         private readonly GearTrainPresenter _presenter;
+        private readonly PartDropController _dropController;
         private readonly GearAssembly _initialAssembly;
         private readonly TreeView _tree = new TreeView { Dock = DockStyle.Fill, CheckBoxes = true, HideSelection = false };
         private readonly PropertyGrid _grid = new PropertyGrid { Dock = DockStyle.Fill, ToolbarVisible = false };
         private readonly HelixAssemblyViewport _viewport = new HelixAssemblyViewport();
         private readonly ElementHost _host = new ElementHost { Dock = DockStyle.Fill };
         private readonly GearScene2DControl _view2D = new GearScene2DControl { Dock = DockStyle.Fill };
+        private readonly PartPaletteControl _partPalette = new PartPaletteControl { Dock = DockStyle.Fill };
         private readonly DataGridView _gearsGrid = CreateGrid();
         private readonly DataGridView _shaftsGrid = CreateGrid();
         private readonly DataGridView _stagesGrid = CreateGrid();
@@ -85,6 +88,17 @@ namespace Bolsover.Gears.Gui.Views
         private readonly NumericUpDown _numAngle = new NumericUpDown { Minimum = -360, Maximum = 360, DecimalPlaces = 3, Increment = 0.1m, Value = 0, Width = 70 };
         private readonly ToolStripMenuItem _btnWireframe = new ToolStripMenuItem("Wireframe") { CheckOnClick = true };
         private readonly ToolStripMenuItem _btnShafts = new ToolStripMenuItem("Shafts") { CheckOnClick = true, Checked = true };
+        private readonly ToolStripButton _btnFitToolbar = new ToolStripButton("Fit") { ToolTipText = "Fit the 2D and 3D views to the train." };
+        private readonly ToolStripButton _btnPaletteToolbar = new ToolStripButton("Parts")
+            { CheckOnClick = true, Checked = true, ToolTipText = "Show or hide the parts palette." };
+        private readonly ToolStripButton _btnWireframeToolbar = new ToolStripButton("Wireframe") { CheckOnClick = true };
+        private readonly ToolStripButton _btnShaftsToolbar = new ToolStripButton("Shafts") { CheckOnClick = true, Checked = true };
+        private readonly ToolStripButton _btnAnimateToolbar = new ToolStripButton("Animate") { CheckOnClick = true };
+        private readonly ToolStripMenuItem _btnConnectSelected = new ToolStripMenuItem("Connect selected")
+        {
+            Enabled = false,
+            ToolTipText = "Join a part in the input-connected train to a compatible part on a floating group's first shaft."
+        };
 
         private readonly ToolStripMenuItem _btnPitchCircles = new ToolStripMenuItem("Pitch circles")
             { CheckOnClick = true, Checked = true, ToolTipText = "2D view: show the pitch circle of each spur and helical gear." };
@@ -113,6 +127,9 @@ namespace Bolsover.Gears.Gui.Views
 
         private bool _syncingAngle;
         private bool _updating;
+        private bool _dragViewStateCaptured;
+        private bool _wireframeBeforeDrag;
+        private bool _animateBeforeDrag;
         private AssemblyScene _scene;
         private object _selected;
         private IReadOnlyCollection<object> _selectedItems = new object[0];
@@ -125,6 +142,8 @@ namespace Bolsover.Gears.Gui.Views
         private TabPage _gearParametersTab;
         private GearComponent _lastParameterGear;
         private ToolStripMenuItem[] _sortItems;
+        private SplitContainer _partPaletteSplit;
+        private ContextMenuStrip _dropMenu;
 
         /// <summary>
         /// Uses the gears icon that is built into GearsUI.exe as the window icon. This also works when the editor is hosted in Alibre Design,
@@ -157,6 +176,7 @@ namespace Bolsover.Gears.Gui.Views
             LoadApplicationIcon();
             _host.Child = _viewport;
             _presenter = new GearTrainPresenter(this);
+            _dropController = new PartDropController(_presenter);
             _alibreExport = new AlibreExportController(this, _presenter, () => _alibreExporter, () => _selectedItems, ShowMessage);
             BuildLayout();
             WireEvents();
@@ -284,6 +304,7 @@ namespace Bolsover.Gears.Gui.Views
             };
 
             var ddFile = CreateFileMenu(btnNew);
+            var menuEdit = CreateEditMenu();
             var menuSpur = CreateSpurMenu(createRemoveItem);
             var menuBevel = CreateBevelMenu(createRemoveItem);
             var menuWorm = CreateWormMenu(createRemoveItem);
@@ -299,7 +320,7 @@ namespace Bolsover.Gears.Gui.Views
             var menuHelp = CreateHelpMenu();
 
             menu.Items.AddRange(new ToolStripItem[]
-                { ddFile, menuSpur, menuBevel, menuWorm, menuPlanetary, menuPulley, menuSprocket, menuCycloidal, menuView, menuSimulation, menuHelp });
+                { ddFile, menuEdit, menuSpur, menuBevel, menuWorm, menuPlanetary, menuPulley, menuSprocket, menuCycloidal, menuView, menuSimulation, menuHelp });
             MainMenuStrip = menu;
 
             var statusBar = new StatusStrip();
@@ -324,6 +345,9 @@ namespace Bolsover.Gears.Gui.Views
                 SetSplitter(mainSplit, 360);
                 SetSplitter(leftSplit, leftSplit.Height / 2);
                 SetSplitter(rightSplit, (int)(rightSplit.Height * 0.62));
+                _partPaletteSplit.Panel1MinSize = 180;
+                _partPaletteSplit.Panel2MinSize = 240;
+                SetSplitter(_partPaletteSplit, 230);
                 if (_initialAssembly == null)
                 {
                     _presenter.NewTrain();
@@ -358,6 +382,14 @@ namespace Bolsover.Gears.Gui.Views
             return ddFile;
         }
 
+        private ToolStripMenuItem CreateEditMenu()
+        {
+            var menuEdit = new ToolStripMenuItem("&Edit");
+            _btnConnectSelected.Click += (s, e) => RunCommand(_presenter.ConnectSelected);
+            menuEdit.DropDownItems.Add(_btnConnectSelected);
+            return menuEdit;
+        }
+
         private void OpenGearPairDesigner()
         {
             using (var dialog = new GearPairDesignerDialog())
@@ -384,11 +416,11 @@ namespace Bolsover.Gears.Gui.Views
             var menuSpur = new ToolStripMenuItem("Sp&ur");
             menuSpur.DropDownItems.AddRange(new ToolStripItem[]
             {
-                new ToolStripMenuItem("&Straight", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Spur)))
+                new ToolStripMenuItem("New train with &straight spur gear", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Spur)))
                 {
                     ToolTipText = "Start a new train with a straight (non-helical) spur gear."
                 },
-                new ToolStripMenuItem("&Helical", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Helical)))
+                new ToolStripMenuItem("New train with &helical gear", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Helical)))
                 {
                     ToolTipText = "Start a new train with a helical spur gear (15 degree right-hand helix by default)."
                 },
@@ -415,15 +447,15 @@ namespace Bolsover.Gears.Gui.Views
         private ToolStripMenuItem CreateBevelMenu(Func<ToolStripMenuItem> createRemoveItem)
         {
             var menuBevel = new ToolStripMenuItem("&Bevel");
-            var ddBevelStraight = new ToolStripMenuItem("&Straight");
-            ddBevelStraight.DropDownItems.Add("&Standard", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Bevel, BevelGearType.Standard)));
-            ddBevelStraight.DropDownItems.Add("&Gleason", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Bevel, BevelGearType.Gleason)));
+            var ddBevelStraight = new ToolStripMenuItem("New train with straight &bevel");
+            ddBevelStraight.DropDownItems.Add("New train with &standard bevel", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Bevel, BevelGearType.Standard)));
+            ddBevelStraight.DropDownItems.Add("New train with &Gleason bevel", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Bevel, BevelGearType.Gleason)));
             menuBevel.DropDownItems.AddRange(new ToolStripItem[]
             {
                 ddBevelStraight,
-                new ToolStripMenuItem("Spir&al", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.SpiralBevel))),
-                new ToolStripMenuItem("&Zerol", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.ZerolBevel))),
-                new ToolStripMenuItem("&Hypoid", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Hypoid))),
+                new ToolStripMenuItem("New train with spir&al bevel", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.SpiralBevel))),
+                new ToolStripMenuItem("New train with &zerol bevel", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.ZerolBevel))),
+                new ToolStripMenuItem("New train with &hypoid pinion", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Hypoid))),
                 new ToolStripSeparator(),
                 new ToolStripMenuItem("Add &meshed bevel gear", null, (s, e) => RunCommand(() => AddMateToSelectedGear(MeshType.Bevel)))
                 {
@@ -447,7 +479,7 @@ namespace Bolsover.Gears.Gui.Views
             var menuWorm = new ToolStripMenuItem("&Worm");
             menuWorm.DropDownItems.AddRange(new ToolStripItem[]
             {
-                new ToolStripMenuItem("&New worm", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Worm))),
+                new ToolStripMenuItem("New train with &worm", null, (s, e) => RunCommand(() => _presenter.NewTrain(GearFamily.Worm))),
                 new ToolStripSeparator(),
                 new ToolStripMenuItem("Add worm &wheel for the selected worm", null, (s, e) => RunCommand(() => AddMateToSelectedGear(MeshType.Worm))),
                 createRemoveItem()
@@ -459,7 +491,7 @@ namespace Bolsover.Gears.Gui.Views
         private ToolStripMenuItem CreatePlanetaryMenu()
         {
             var menuPlanetary = new ToolStripMenuItem("Pl&anetary");
-            menuPlanetary.DropDownItems.Add(new ToolStripMenuItem("&New planetary stage", null, (s, e) => RunCommand(() => _presenter.NewPlanetary()))
+            menuPlanetary.DropDownItems.Add(new ToolStripMenuItem("New train with planetary stage", null, (s, e) => RunCommand(() => _presenter.NewPlanetary()))
             {
                 ToolTipText = "Start a new train with a planetary stage (sun, planets and ring). A planetary stage cannot be edited gear by gear."
             });
@@ -552,7 +584,7 @@ namespace Bolsover.Gears.Gui.Views
             var menuCycloidal = new ToolStripMenuItem("&Cycloidal");
             menuCycloidal.DropDownItems.AddRange(new ToolStripItem[]
             {
-                new ToolStripMenuItem("&New cycloidal pair (wheel and pinion)", null, (s, e) => RunCommand(() => _presenter.NewCycloidalPair()))
+                new ToolStripMenuItem("New train with cycloidal &pair", null, (s, e) => RunCommand(() => _presenter.NewCycloidalPair()))
                 {
                     ToolTipText =
                         "Start a new train with a cycloidal wheel and the pinion that meshes with it. Cycloidal gears are always designed as a pair, so both are drawn together in the 2D and 3D views."
@@ -603,15 +635,37 @@ namespace Bolsover.Gears.Gui.Views
             _btnExportSelected.Click += (s, e) => RunCommand(ExportSelectedToAlibre);
             _btnExportAll.Click += (s, e) => RunCommand(ExportAllToAlibre);
             btnNew.Click += (s, e) => RunCommand(() => _presenter.NewTrain());
-            btnFit.Click += (s, e) =>
-            {
-                _viewport.FitView();
-                _view2D.FitView();
-            };
+            btnFit.Click += (s, e) => FitViews();
+            _btnFitToolbar.Click += (s, e) => FitViews();
+            _btnPaletteToolbar.CheckedChanged += (s, e) => _partPaletteSplit.Panel1Collapsed = !_btnPaletteToolbar.Checked;
             _btnPitchCircles.Click += (s, e) => _view2D.ShowPitchCircles = _btnPitchCircles.Checked;
             _btnLabels.Click += (s, e) => _view2D.ShowLabels = _btnLabels.Checked;
-            _btnWireframe.Click += (s, e) => RenderScene();
-            _btnShafts.Click += (s, e) => RenderScene();
+            _btnWireframe.CheckedChanged += (s, e) =>
+            {
+                _btnWireframeToolbar.Checked = _btnWireframe.Checked;
+                RenderScene();
+            };
+            _btnShafts.CheckedChanged += (s, e) =>
+            {
+                _btnShaftsToolbar.Checked = _btnShafts.Checked;
+                RenderScene();
+            };
+            _btnWireframeToolbar.CheckedChanged += (s, e) =>
+            {
+                if (_btnWireframe.Checked != _btnWireframeToolbar.Checked)
+                    _btnWireframe.Checked = _btnWireframeToolbar.Checked;
+            };
+            _btnShaftsToolbar.CheckedChanged += (s, e) =>
+            {
+                if (_btnShafts.Checked != _btnShaftsToolbar.Checked)
+                    _btnShafts.Checked = _btnShaftsToolbar.Checked;
+            };
+        }
+
+        private void FitViews()
+        {
+            _viewport.FitView();
+            _view2D.FitView();
         }
 
         private ToolStripMenuItem CreateHelpMenu()
@@ -749,12 +803,44 @@ namespace Bolsover.Gears.Gui.Views
         {
             var rightSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
             var viewTabs = new TabControl { Dock = DockStyle.Fill };
-            AddTab(viewTabs, "3D view", _host);
+            AddTab(viewTabs, "3D view", Create3DViewPanel());
             AddTab(viewTabs, "2D view", _view2D);
             rightSplit.Panel1.Controls.Add(viewTabs);
             rightSplit.Panel2.Controls.Add(tabs);
 
             return rightSplit;
+        }
+
+        private Control Create3DViewPanel()
+        {
+            _partPaletteSplit = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                Orientation = Orientation.Vertical,
+                SplitterWidth = 5
+            };
+            _partPaletteSplit.Panel1.Controls.Add(_partPalette);
+
+            var viewportPanel = new Panel { Dock = DockStyle.Fill };
+            viewportPanel.Controls.Add(_host);
+            viewportPanel.Controls.Add(CreateViewportToolBar());
+            _partPaletteSplit.Panel2.Controls.Add(viewportPanel);
+            return _partPaletteSplit;
+        }
+
+        private ToolStrip CreateViewportToolBar()
+        {
+            _btnWireframeToolbar.Checked = _btnWireframe.Checked;
+            _btnShaftsToolbar.Checked = _btnShafts.Checked;
+            _btnAnimateToolbar.Checked = _btnAnimate.Checked;
+
+            var toolbar = new ToolStrip { Dock = DockStyle.Top, GripStyle = ToolStripGripStyle.Hidden };
+            toolbar.Items.AddRange(new ToolStripItem[]
+            {
+                _btnFitToolbar, _btnPaletteToolbar, new ToolStripSeparator(),
+                _btnWireframeToolbar, _btnShaftsToolbar, _btnAnimateToolbar
+            });
+            return toolbar;
         }
 
         private Control CreateImperialPanel()
@@ -915,6 +1001,11 @@ namespace Bolsover.Gears.Gui.Views
             _grid.PropertyValueChanged += (s, e) => BeginInvoke(new Action(_presenter.Refresh));
             _viewport.ItemPicked += tag => _presenter.ToggleSelection(tag);
             _view2D.ItemPicked += tag => _presenter.ToggleSelection(tag);
+            _viewport.PartDragStarted += HandlePartDragStarted;
+            _viewport.PartDragOver += HandlePartDragOver;
+            _viewport.PartDropRequested += HandlePartDropRequested;
+            _viewport.PartDragEnded += HandlePartDragEnded;
+            _partPalette.PartActivated += (s, e) => RunCommand(() => AddPalettePart(e.Part));
 
             _numSpeed.ValueChanged += (s, e) =>
             {
@@ -926,7 +1017,19 @@ namespace Bolsover.Gears.Gui.Views
                 _presenter.SetInputAngle((double)_numAngle.Value);
             };
 
-            _btnAnimate.CheckedChanged += (s, e) => _animationTimer.Enabled = _btnAnimate.Checked;
+            _btnAnimate.CheckedChanged += (s, e) =>
+            {
+                _animationTimer.Enabled = _btnAnimate.Checked;
+                if (_btnAnimateToolbar.Checked != _btnAnimate.Checked) _btnAnimateToolbar.Checked = _btnAnimate.Checked;
+            };
+            _btnAnimateToolbar.CheckedChanged += (s, e) =>
+            {
+                if (_btnAnimate.Checked != _btnAnimateToolbar.Checked) _btnAnimate.Checked = _btnAnimateToolbar.Checked;
+            };
+            _btnAnimateToolbar.CheckedChanged += (s, e) =>
+            {
+                if (_btnAnimate.Checked != _btnAnimateToolbar.Checked) _btnAnimate.Checked = _btnAnimateToolbar.Checked;
+            };
             _animationTimer.Tick += (s, e) => AnimationTick();
             FormClosed += (s, e) =>
             {
@@ -964,6 +1067,153 @@ namespace Bolsover.Gears.Gui.Views
             finally
             {
                 if (_btnAnimate.Checked && !IsDisposed) _animationTimer.Start();
+            }
+        }
+
+        private void AddPalettePart(PartSpec part)
+        {
+            var selected = _presenter.Selected;
+            var shaft = selected as Shaft ?? (selected as GearComponent)?.CarrierShaft;
+            if (part.Kind != PartKind.Shaft && shaft != null)
+            {
+                _presenter.AddPartToShaft(part, shaft);
+                return;
+            }
+
+            _presenter.AddFloatingPart(part, Placement3D.Identity);
+        }
+
+        private void HandlePartDragStarted(object sender, ViewportPartDragStartedEventArgs e)
+        {
+            if (!_dragViewStateCaptured)
+            {
+                _wireframeBeforeDrag = _btnWireframe.Checked;
+                _animateBeforeDrag = _btnAnimate.Checked;
+                _dragViewStateCaptured = true;
+            }
+
+            _btnAnimate.Checked = false;
+            _btnWireframe.Checked = false;
+            _status.Text = "Dragging " + PartCatalogue.Get(e.PartKey).Caption + " into the 3D view.";
+        }
+
+        private void HandlePartDragOver(object sender, ViewportPartDragEventArgs e)
+        {
+            try
+            {
+                var part = PartCatalogue.Get(e.PartKey);
+                var options = _dropController.GetOptions(part, e.Target);
+                e.IsAllowed = options.Any(option => option.Enabled && option.Action != DropAction.None);
+                var enabled = options.Where(option => option.Enabled && option.Action != DropAction.None)
+                    .Select(option => DropActionCaption(option.Action)).ToArray();
+                var reason = options.FirstOrDefault(option => !option.Enabled)?.Reason;
+                _status.Text = e.IsAllowed
+                    ? "Drop " + part.Caption + (e.Target is GearComponent ? " to choose " + string.Join(" or ", enabled) : " to " + enabled[0]) + "."
+                    : reason ?? "This part cannot be dropped here.";
+            }
+            catch (Exception ex)
+            {
+                e.IsAllowed = false;
+                _status.Text = ex.Message;
+            }
+        }
+
+        private void HandlePartDropRequested(object sender, ViewportPartDragEventArgs e)
+        {
+            try
+            {
+                var part = PartCatalogue.Get(e.PartKey);
+                var options = _dropController.GetOptions(part, e.Target);
+                var enabled = options.Where(option => option.Enabled && option.Action != DropAction.None).ToList();
+                e.IsAllowed = enabled.Count > 0;
+                if (!e.IsAllowed)
+                {
+                    _status.Text = options.FirstOrDefault(option => !option.Enabled)?.Reason ?? "This part cannot be dropped here.";
+                    return;
+                }
+
+                if (e.Target is GearComponent)
+                {
+                    ShowDropOptionsMenu(part, e, options);
+                    e.KeepDragActive = true;
+                    return;
+                }
+
+                ExecuteDrop(part, e.Target, enabled[0].Action, e.Location);
+            }
+            catch (Exception ex)
+            {
+                e.IsAllowed = false;
+                _status.Text = ex.Message;
+            }
+        }
+
+        private void ShowDropOptionsMenu(PartSpec part, ViewportPartDragEventArgs drag, IReadOnlyList<DropOption> options)
+        {
+            var menu = new ContextMenuStrip();
+            foreach (var option in options.Where(option => option.Action != DropAction.None))
+            {
+                var label = DropActionCaption(option.Action);
+                if (!option.Enabled && !string.IsNullOrEmpty(option.Reason)) label += " — " + option.Reason;
+                var item = new ToolStripMenuItem(label)
+                {
+                    Enabled = option.Enabled,
+                    ToolTipText = option.Reason
+                };
+                if (option.Enabled)
+                {
+                    item.Click += (s, e) => ExecuteDrop(part, drag.Target, option.Action, drag.Location);
+                }
+
+                menu.Items.Add(item);
+            }
+
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(new ToolStripMenuItem("Cancel"));
+            menu.Closed += (s, e) =>
+            {
+                if (ReferenceEquals(_dropMenu, menu)) _dropMenu = null;
+                menu.Dispose();
+                _viewport.CompleteDrag();
+            };
+
+            _dropMenu = menu;
+            menu.Show(_host, _host.PointToClient(Cursor.Position));
+        }
+
+        private void ExecuteDrop(PartSpec part, object target, DropAction action, DropLocation location)
+        {
+            RunCommand(() => _dropController.Execute(part, target, action, location));
+        }
+
+        private void HandlePartDragEnded(object sender, EventArgs e)
+        {
+            if (_dropMenu?.Visible == true) return;
+            RestoreDragViewState();
+            _status.Text = "Ready";
+        }
+
+        private void RestoreDragViewState()
+        {
+            if (!_dragViewStateCaptured) return;
+
+            var restoreWireframe = _wireframeBeforeDrag;
+            var restoreAnimation = _animateBeforeDrag;
+            _dragViewStateCaptured = false;
+            _btnWireframe.Checked = restoreWireframe;
+            _btnAnimate.Checked = restoreAnimation;
+        }
+
+        private static string DropActionCaption(DropAction action)
+        {
+            switch (action)
+            {
+                case DropAction.Float: return "add as a floating part";
+                case DropAction.MountOnShaft: return "mount on the same shaft";
+                case DropAction.Mesh: return "mesh with it";
+                case DropAction.Belt: return "belt with it";
+                case DropAction.Chain: return "chain with it";
+                default: return "drop";
             }
         }
 
@@ -1302,6 +1552,7 @@ namespace Bolsover.Gears.Gui.Views
                 _tree.ExpandAll();
                 _tree.EndUpdate();
                 _selected = selectedTag;
+                _btnConnectSelected.Enabled = _presenter.CanConnectSelected;
                 SelectNode(selectedTag);
             }
             finally
@@ -1315,6 +1566,7 @@ namespace Bolsover.Gears.Gui.Views
         public void ShowSelection(object selectedTag)
         {
             _selected = selectedTag;
+            _btnConnectSelected.Enabled = _presenter.CanConnectSelected;
             _updating = true;
             try
             {

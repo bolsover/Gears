@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using Bolsover.Gears.Gui.Views;
 using NUnit.Framework;
 
@@ -107,7 +108,7 @@ namespace UnitTests
         }
 
         [Test]
-        public void ReadTableOfContents_UsesOverviewAndItsFourteenChildTopics()
+        public void ReadTableOfContents_UsesOverviewAndItsFifteenChildTopics()
         {
             var topicsFolder = MarkdownTopicRenderer.FindTopicsFolder(AppDomain.CurrentDomain.BaseDirectory);
             Assert.IsNotNull(topicsFolder);
@@ -115,7 +116,8 @@ namespace UnitTests
             var contents = MarkdownTopicRenderer.ReadTableOfContents(topicsFolder);
 
             Assert.AreEqual("Gears Technical Reference", contents[0].Title);
-            Assert.AreEqual(14, contents[0].Children.Count);
+            Assert.AreEqual(15, contents[0].Children.Count);
+            Assert.IsTrue(contents[0].Children.Any(topic => topic.Title == "Building a gear train in the editor"));
         }
 
         [Test]

@@ -83,7 +83,11 @@ namespace UnitTests
             var items = PropertyLayoutResolver.Resolve(_properties, null);
 
             CollectionAssert.AreEquivalent(
-                new[] { "Id", "IsInput", "Diameter", "Length", "EndMargin", "OutputShare", "RotationDeg", "Origin" },
+                new[]
+                {
+                    "Id", "IsInput", "Diameter", "Length", "EndMargin", "OutputShare", "RotationDeg",
+                    "FloatingPositionEditable", "OriginX", "OriginY", "OriginZ", "Origin"
+                },
                 items.Select(i => i.Name).ToArray());
             Assert.IsTrue(items.All(i => i.Visible));
             Assert.AreEqual("Diameter (mm)", items.First(i => i.Name == "Diameter").DisplayName);
@@ -103,7 +107,7 @@ namespace UnitTests
             Assert.AreEqual("Length (mm, 0 = automatic)", names[0]);
             Assert.AreEqual("Diameter (mm)", names[1]);
             CollectionAssert.DoesNotContain(names, "Origin (mm)");
-            Assert.AreEqual(7, names.Length, "The properties that the layout does not mention follow, visible.");
+            Assert.AreEqual(11, names.Length, "The properties that the layout does not mention follow, visible.");
         }
 
         [Test]
@@ -119,7 +123,7 @@ namespace UnitTests
             Assert.AreEqual("Diameter", items[0].Name);
             Assert.IsFalse(items[0].Visible);
             Assert.IsTrue(items.Skip(1).All(i => i.Visible));
-            Assert.AreEqual(8, items.Count);
+            Assert.AreEqual(12, items.Count);
         }
 
         [Test]
@@ -172,8 +176,8 @@ namespace UnitTests
 
             var descriptors = new FilteredProperties(_properties, layout).GetProperties().Cast<PropertyDescriptor>().ToList();
 
-            Assert.AreEqual(9, descriptors.Count);
-            Assert.AreEqual(9, descriptors.Select(d => d.Name).Distinct().Count());
+            Assert.AreEqual(13, descriptors.Count);
+            Assert.AreEqual(13, descriptors.Select(d => d.Name).Distinct().Count());
         }
 
         [Test]

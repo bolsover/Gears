@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
 using Bolsover.Gears.Calculator;
+using Bolsover.Gears.Calculator.Assemblies;
 using Bolsover.Gears.Gui;
 using Bolsover.Gears.Model;
+using Bolsover.Gears.Model.Assemblies;
 using NUnit.Framework;
 
 namespace UnitTests
@@ -104,13 +107,36 @@ namespace UnitTests
 
         [Test]
         [Apartment(System.Threading.ApartmentState.STA)]
-        public void HelixAssemblyViewport_CanBeConstructed()
+        public void HelixAssemblyViewport_HighlightsAndRestoresWithoutRebuildingTheScene()
         {
             var viewport = new HelixAssemblyViewport();
-            Assert.IsNotNull(viewport);
             viewport.Measure(new System.Windows.Size(800, 600));
             viewport.Arrange(new System.Windows.Rect(0, 0, 800, 600));
             viewport.UpdateLayout();
+
+            var gear = new InvoluteGearComponent("Test gear")
+            {
+                Teeth = 20,
+                Module = 2.0,
+                PressureAngleDeg = 20.0,
+                FaceWidth = 10.0,
+                Clearance = 0.25
+            };
+            var shaft = new Shaft("Test shaft");
+            shaft.Mount(gear);
+            var assembly = new GearAssembly();
+            assembly.AddShaft(shaft);
+            assembly.Solve();
+
+            viewport.SetScene(GearAssemblySceneBuilder.Build(assembly), null, null, false, true);
+            var visualCount = viewport.VisualCount;
+            Assert.IsTrue(viewport.HighlightTarget(gear));
+            Assert.AreSame(gear, viewport.HighlightedTarget);
+            Assert.AreEqual(visualCount, viewport.VisualCount);
+
+            viewport.ClearTargetHighlight();
+            Assert.IsNull(viewport.HighlightedTarget);
+            Assert.AreEqual(visualCount, viewport.VisualCount);
             System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
         }
     }
